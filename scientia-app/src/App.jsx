@@ -1,0 +1,49 @@
+import { useEffect, useState } from "react";
+import { Routes, Route } from "react-router-dom";
+import { openLocalDb } from "./db/localDb";
+import { startBackgroundSync } from "./db/sync";
+import { loadSavedTheme } from "./components/ThemeSwitcher";
+import Front from "./pages/Front";
+import Programmes from "./pages/Programmes";
+import Year from "./pages/Year";
+import Course from "./pages/Course";
+import Reader from "./pages/Reader";
+import Upload from "./pages/Upload";
+import AdminApprovals from "./pages/AdminApprovals";
+
+function App() {
+  const [ready, setReady] = useState(false);
+  const [syncCount, setSyncCount] = useState(0);
+
+  useEffect(() => {
+    loadSavedTheme();
+
+    async function start() {
+      await openLocalDb();
+      setReady(true);
+      startBackgroundSync(() => setSyncCount((count) => count + 1));
+    }
+    start();
+  }, []);
+
+  if (!ready) {
+    return <div className="loading">Loading Scientia...</div>;
+  }
+
+  return (
+    <div className="app" data-sync={syncCount}>
+      <Routes>
+        <Route path="/" element={<Front />} />
+        <Route path="/u/:universityId" element={<Programmes />} />
+        <Route path="/p/:programmeId/y/:year" element={<Year />} />
+        <Route path="/c/:courseId" element={<Course />} />
+        <Route path="/read/:materialId" element={<Reader />} />
+        <Route path="/upload" element={<Upload />} />
+        <Route path="/admin-approvals" element={<AdminApprovals />} />
+        <Route path="*" element={<Front />} />
+      </Routes>
+    </div>
+  );
+}
+
+export default App;

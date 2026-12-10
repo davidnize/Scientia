@@ -1,0 +1,8 @@
+{
+  "appId": "com.scientia.app",
+  "appName": "Scientia",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": true
+  }
+}

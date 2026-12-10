@@ -1,0 +1,110 @@
+import express from "express";
+import path from "path";
+import fs from "fs";
+import { fileURLToPath } from "url";
+import pool from "../db.js";
+import requireAdmin from "../middleware/requireAdmin.js";
+
+const router = express.Router();
+
+const currentFolder = path.dirname(fileURLToPath(import.meta.url));
+const uploadsFolder = path.join(currentFolder, "..", "uploads");
+const reportsFile = path.join(currentFolder, "..", "reports.log");
+
+router.use(requireAdmin);
+
+router.get("/check", (req, res) => {
+  res.json({ ok: true });
+});
+
+router.get("/pending", async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT materials.id, materials.title, materials.type, materials.exam_year, " +
+        "materials.file_size, materials.updated_at, courses.code, " +
+        "universities.short_name AS university, programmes.name AS programme_name, " +
+        "courses.year AS year_of_study " +
+        "FROM materials " +
+        "JOIN courses ON courses.id = materials.course_id " +
+        "JOIN programmes ON programmes.id = courses.programme_id " +
+        "JOIN universities ON universities.id = programmes.university_id " +
+        "WHERE materials.status = 'pending' ORDER BY materials.updated_at"
+    );
+    res.json(result.rows);
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not get pending uploads" });
+  }
+});
+
+router.post("/materials/:id/approve", async (req, res) => {
+  try {
+    const result = await pool.query(
+      "UPDATE materials SET status = 'approved', updated_at = NOW() WHERE id = $1 RETURNING id, status",
+      [req.params.id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Material not found" });
+    }
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not approve" });
+  }
+});
+
+router.post("/materials/:id/reject", async (req, res) => {
+  try {
+    const result = await pool.query(
+      "UPDATE materials SET status = 'rejected', updated_at = NOW() WHERE id = $1 RETURNING id, status",
+      [req.params.id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Material not found" });
+    }
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not reject" });
+  }
+});
+
+router.get("/files/:id", async (req, res) => {
+  try {
+    const result = await pool.query("SELECT file_url FROM materials WHERE id = $1", [
+      req.params.id,
+    ]);
+    if (result.rows.length === 0 || !result.rows[0].file_url) {
+      return res.status(404).json({ error: "File not found" });
+    }
+    const filePath = path.join(uploadsFolder, path.basename(result.rows[0].file_url));
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: "File not found" });
+    }
+    res.sendFile(filePath);
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not get file" });
+  }
+});
+
+router.get("/reports", (req, res) => {
+  if (!fs.existsSync(reportsFile)) {
+    return res.json([]);
+  }
+  const lines = fs.readFileSync(reportsFile, "utf8").split("\n").filter((line) => line);
+  const reports = [];
+  for (const line of lines) {
+    try {
+      const report = JSON.parse(line);
+      if (report && typeof report === "object") {
+        reports.push(report);
+      }
+    } catch (error) {
+      continue;
+    }
+  }
+  res.json(reports.reverse());
+});
+
+export default router;

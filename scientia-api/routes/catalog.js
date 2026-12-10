@@ -1,0 +1,150 @@
+import express from "express";
+import path from "path";
+import fs from "fs";
+import { fileURLToPath } from "url";
+import pool from "../db.js";
+
+const router = express.Router();
+
+const currentFolder = path.dirname(fileURLToPath(import.meta.url));
+const uploadsFolder = path.join(currentFolder, "..", "uploads");
+const reportsFile = path.join(currentFolder, "..", "reports.log");
+
+router.get("/universities", async (req, res) => {
+  try {
+    const result = await pool.query("SELECT * FROM universities ORDER BY id");
+    res.json(result.rows);
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not get universities" });
+  }
+});
+
+router.get("/universities/:id/programmes", async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT * FROM programmes WHERE university_id = $1 ORDER BY name",
+      [req.params.id]
+    );
+    res.json(result.rows);
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not get programmes" });
+  }
+});
+
+router.get("/programmes/:id/courses", async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT * FROM courses WHERE programme_id = $1 AND year = $2 ORDER BY code",
+      [req.params.id, req.query.year || 1]
+    );
+    res.json(result.rows);
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not get courses" });
+  }
+});
+
+router.get("/courses/search", async (req, res) => {
+  try {
+    const text = (req.query.q || "").replace(/\s/g, "");
+    const result = await pool.query(
+      "SELECT courses.*, programmes.name AS programme, universities.short_name AS university FROM courses " +
+        "JOIN programmes ON programmes.id = courses.programme_id " +
+        "JOIN universities ON universities.id = programmes.university_id " +
+        "WHERE REPLACE(courses.code, ' ', '') ILIKE $1 OR courses.name ILIKE $1 " +
+        "ORDER BY courses.code LIMIT 20",
+      ["%" + text + "%"]
+    );
+    res.json(result.rows);
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not search courses" });
+  }
+});
+
+router.get("/courses/:id/materials", async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT id, title, type, exam_year, file_size, preview_url, course_id, updated_at " +
+        "FROM materials WHERE course_id = $1 AND status = 'approved' " +
+        "ORDER BY exam_year DESC NULLS LAST, id DESC",
+      [req.params.id]
+    );
+    res.json(result.rows);
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not get materials" });
+  }
+});
+
+router.get("/files/:id", async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT file_url FROM materials WHERE id = $1 AND status = 'approved'",
+      [req.params.id]
+    );
+
+    if (result.rows.length === 0 || !result.rows[0].file_url) {
+      return res.status(404).json({ error: "File not found" });
+    }
+
+    const fileUrl = result.rows[0].file_url;
+
+    if (fileUrl.startsWith("http")) {
+      return res.redirect(fileUrl);
+    }
+
+    const filePath = path.join(uploadsFolder, path.basename(fileUrl));
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: "File not found" });
+    }
+    res.sendFile(filePath);
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not get file" });
+  }
+});
+
+const reportHits = {};
+const REPORT_LIMIT = 10;
+const REPORT_WINDOW_MS = 15 * 60 * 1000;
+const MAX_REASON_LENGTH = 500;
+
+function limitReports(req, res, next) {
+  const now = Date.now();
+  const ip = req.ip || "unknown";
+  const recent = (reportHits[ip] || []).filter((time) => now - time < REPORT_WINDOW_MS);
+
+  if (recent.length >= REPORT_LIMIT) {
+    return res.status(429).json({ error: "Too many reports. Please wait a while and try again." });
+  }
+
+  recent.push(now);
+  reportHits[ip] = recent;
+  next();
+}
+
+router.post("/reports", limitReports, (req, res) => {
+  const { material_id, reason } = req.body;
+
+  if (!material_id || !reason || typeof reason !== "string" || reason.trim() === "") {
+    return res.status(400).json({ error: "material_id and reason are required" });
+  }
+
+  if (reason.length > MAX_REASON_LENGTH) {
+    return res.status(400).json({ error: "Reason must be " + MAX_REASON_LENGTH + " characters or less" });
+  }
+
+  const report = {
+    material_id: material_id,
+    reason: reason,
+    created_at: new Date().toISOString(),
+  };
+
+  fs.appendFileSync(reportsFile, JSON.stringify(report) + "\n");
+  res.status(201).json({ message: "Thanks, we will check it" });
+});
+
+export default router;

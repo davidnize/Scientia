@@ -1,0 +1,116 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import TopBar from "../components/TopBar";
+import { formatSize } from "../components/FileRow";
+import { yearName } from "../components/YearPicker";
+import { API_URL } from "../db/sync";
+
+function AdminApprovals() {
+  const [adminKey, setAdminKey] = useState(sessionStorage.getItem("scientia-admin-key") || "");
+  const [typedKey, setTypedKey] = useState("");
+  const [pending, setPending] = useState([]);
+  const [reports, setReports] = useState([]);
+  const [error, setError] = useState("");
+
+  async function loadPending(key) {
+    try {
+      const headers = { "x-admin-key": key };
+      const response = await fetch(API_URL + "/admin/pending", { headers: headers });
+      if (response.status === 401) {
+        sessionStorage.removeItem("scientia-admin-key");
+        setAdminKey("");
+        setError("Wrong admin key.");
+        return;
+      }
+      setPending(await response.json());
+      const reportsResponse = await fetch(API_URL + "/admin/reports", { headers: headers });
+      setReports(await reportsResponse.json());
+    } catch (loadError) {
+      setError("Could not reach the server.");
+    }
+  }
+
+  useEffect(() => {
+    if (adminKey) loadPending(adminKey);
+  }, [adminKey]);
+
+  function handleLogin(event) {
+    event.preventDefault();
+    setError("");
+    sessionStorage.setItem("scientia-admin-key", typedKey);
+    setAdminKey(typedKey);
+  }
+
+  async function decide(id, action) {
+    const response = await fetch(API_URL + "/admin/materials/" + id + "/" + action, {
+      method: "POST",
+      headers: { "x-admin-key": adminKey },
+    });
+    if (response.ok) {
+      setPending(pending.filter((item) => item.id !== id));
+    } else {
+      setError("Could not " + action + " this file.");
+    }
+  }
+
+  if (!adminKey) {
+    return (
+      <div className="page">
+        <TopBar back crumb="Admin" showUpload={false} />
+        <form className="stack form" onSubmit={handleLogin}>
+          <h1>Admin</h1>
+          <label>
+            Admin key
+            <input type="password" value={typedKey} onChange={(event) => setTypedKey(event.target.value)} />
+          </label>
+          {error && <p className="muted small">{error}</p>}
+          <button className="primary" type="submit">Open approvals</button>
+        </form>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page">
+      <TopBar back crumb="Admin" showUpload={false} right={<span className="only-you">Only you</span>} />
+
+      <div className="stack">
+        <div>
+          <h1>Pending approvals</h1>
+          <div className="sub">{pending.length} files waiting for your review</div>
+        </div>
+        {error && <p className="muted small">{error}</p>}
+
+        {pending.map((item) => (
+          <div key={item.id} className="approval">
+            <Link to={"/read/" + item.id + "?admin=1"} className="approval-top">
+              <div className="thumb"><span></span><span></span><span></span><span></span></div>
+              <div className="ft">
+                <div className="fn">{item.code}</div>
+                <div className="fm">
+                  {item.type}{item.exam_year ? " · " + item.exam_year : ""} · {item.university} · {item.programme_name} · {yearName(item.year_of_study)}
+                </div>
+                <div className="fm">{item.title} · {formatSize(item.file_size)}</div>
+              </div>
+            </Link>
+            <div className="approval-buttons">
+              <button className="primary small-btn" onClick={() => decide(item.id, "approve")}>Approve</button>
+              <button className="ghost small-btn" onClick={() => decide(item.id, "reject")}>Reject</button>
+            </div>
+          </div>
+        ))}
+
+        <div className="subh">Reports from students</div>
+        {reports.length === 0 && <p className="muted small">No reports.</p>}
+        {reports.map((report, index) => (
+          <div key={index} className="grow">
+            <span>File #{report.material_id}: {report.reason}</span>
+            <span className="muted small">{report.created_at ? String(report.created_at).slice(0, 10) : ""}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default AdminApprovals;
