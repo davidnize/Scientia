@@ -4,6 +4,7 @@ import { openLocalDb } from "./db/localDb";
 import { startBackgroundSync } from "./db/sync";
 import { loadSavedTheme } from "./components/ThemeSwitcher";
 import Front from "./pages/Front";
+import Schools from "./pages/Schools";
 import Programmes from "./pages/Programmes";
 import Year from "./pages/Year";
 import Course from "./pages/Course";
@@ -34,7 +35,8 @@ function App() {
     <div className="app" data-sync={syncCount}>
       <Routes>
         <Route path="/" element={<Front />} />
-        <Route path="/u/:universityId" element={<Programmes />} />
+        <Route path="/u/:universityId" element={<Schools />} />
+        <Route path="/s/:schoolId" element={<Programmes />} />
         <Route path="/p/:programmeId/y/:year" element={<Year />} />
         <Route path="/c/:courseId" element={<Course />} />
         <Route path="/read/:materialId" element={<Reader />} />

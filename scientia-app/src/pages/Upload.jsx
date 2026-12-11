@@ -4,7 +4,7 @@ import TopBar, { Icon } from "../components/TopBar";
 import { formatSize } from "../components/FileRow";
 import { yearName } from "../components/YearPicker";
 import {
-  getUniversities, getProgrammes, getProgramme, getCourse, getCourseProgramme, getCourses,
+  getUniversities, getSchools, getProgrammesForSchool, getProgramme, getCourse, getCourseProgramme, getCourses,
 } from "../db/localDb";
 import { API_URL } from "../db/sync";
 
@@ -32,6 +32,7 @@ function Upload() {
   const [universityId, setUniversityId] = useState(
     startProgramme ? String(startProgramme.university_id) : universities.length > 0 ? String(universities[0].id) : ""
   );
+  const [schoolId, setSchoolId] = useState(startProgramme && startProgramme.school_id ? String(startProgramme.school_id) : "");
   const [programmeId, setProgrammeId] = useState(startProgramme ? String(startProgramme.id) : "");
   const [studyYear, setStudyYear] = useState(startProgramme ? String(startCourse.year) : "1");
   const [courseCode, setCourseCode] = useState(startCourse ? startCourse.code : "");
@@ -45,7 +46,8 @@ function Upload() {
     JSON.parse(localStorage.getItem("scientia-my-uploads-cache") || "[]")
   );
 
-  const programmes = universityId ? getProgrammes(universityId) : [];
+  const schools = universityId ? getSchools(universityId) : [];
+  const programmes = schoolId ? getProgrammesForSchool(schoolId) : [];
   const programme = programmeId ? getProgramme(programmeId) : null;
   const courses = programme ? getCourses(programmeId, studyYear) : [];
 
@@ -58,6 +60,13 @@ function Upload() {
 
   function chooseUniversity(value) {
     setUniversityId(value);
+    setSchoolId("");
+    setProgrammeId("");
+    setStudyYear("1");
+  }
+
+  function chooseSchool(value) {
+    setSchoolId(value);
     setProgrammeId("");
     setStudyYear("1");
   }
@@ -105,8 +114,8 @@ function Upload() {
       setMessage("You're offline. Connect to the internet to upload.");
       return;
     }
-    if (files.length === 0 || programmeId === "" || courseCode === "") {
-      setMessage("Choose a programme, year of study, course code and at least one PDF.");
+    if (files.length === 0 || schoolId === "" || programmeId === "" || courseCode === "") {
+      setMessage("Choose a school, programme, year of study, course code and at least one PDF.");
       return;
     }
 
@@ -118,6 +127,7 @@ function Upload() {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("university_id", universityId);
+      formData.append("school_id", schoolId);
       formData.append("programme_id", programmeId);
       formData.append("year_of_study", studyYear);
       formData.append("course_code", courseCode);
@@ -174,11 +184,21 @@ function Upload() {
               </select>
             </label>
 
+            <label>
+              School
+              <select value={schoolId} onChange={(event) => chooseSchool(event.target.value)}>
+                <option value="">Choose school</option>
+                {schools.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </select>
+            </label>
+
             <div className="row2">
               <label>
                 Programme
-                <select value={programmeId} onChange={(event) => chooseProgramme(event.target.value)}>
-                  <option value="">Choose programme</option>
+                <select value={programmeId} onChange={(event) => chooseProgramme(event.target.value)} disabled={!schoolId}>
+                  <option value="">{schoolId ? "Choose programme" : "Choose school first"}</option>
                   {programmes.map((item) => (
                     <option key={item.id} value={item.id}>{item.name}</option>
                   ))}

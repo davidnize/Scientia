@@ -2,16 +2,17 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import TopBar, { Icon } from "../components/TopBar";
 import YearPicker from "../components/YearPicker";
-import { getProgrammes, getUniversity } from "../db/localDb";
+import { getProgrammesForSchool, getSchool, getUniversity } from "../db/localDb";
 
 function Programmes() {
-  const { universityId } = useParams();
+  const { schoolId } = useParams();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState(null);
 
-  const university = getUniversity(universityId);
-  const programmes = getProgrammes(universityId).filter((programme) =>
+  const school = getSchool(schoolId);
+  const university = school ? getUniversity(school.university_id) : null;
+  const programmes = getProgrammesForSchool(schoolId).filter((programme) =>
     programme.name.toLowerCase().includes(search.toLowerCase())
   );
 
@@ -21,7 +22,7 @@ function Programmes() {
 
   return (
     <div className="page">
-      <TopBar back crumb={university ? university.short_name : ""} />
+      <TopBar back crumb={(university ? university.short_name + " · " : "") + (school ? school.name : "")} />
 
       <div className="stack">
         <h1>Programmes</h1>

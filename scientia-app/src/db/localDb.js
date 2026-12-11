@@ -6,6 +6,7 @@ let sqliteDb = null;
 
 let catalog = {
   universities: [],
+  schools: [],
   programmes: [],
   courses: [],
   materials: [],
@@ -30,6 +31,9 @@ export async function openLocalDb() {
         catalog = JSON.parse(saved);
       }
     }
+    if (!catalog.schools) {
+      catalog.schools = [];
+    }
   } catch (error) {
     console.log("Could not open the local catalog", error);
   }
@@ -49,6 +53,7 @@ export async function applySync(data) {
   const knownIds = catalog.materials.map((material) => material.id);
 
   catalog.universities = data.universities;
+  catalog.schools = data.schools || [];
   catalog.programmes = data.programmes;
   catalog.courses = data.courses;
   delete catalog.groups;
@@ -95,6 +100,18 @@ export function getUniversities() {
 
 export function getUniversity(id) {
   return catalog.universities.find((university) => university.id === Number(id));
+}
+
+export function getSchools(universityId) {
+  return catalog.schools.filter((school) => school.university_id === Number(universityId));
+}
+
+export function getSchool(id) {
+  return catalog.schools.find((school) => school.id === Number(id));
+}
+
+export function getProgrammesForSchool(schoolId) {
+  return catalog.programmes.filter((programme) => programme.school_id === Number(schoolId));
 }
 
 export function getProgrammes(universityId) {

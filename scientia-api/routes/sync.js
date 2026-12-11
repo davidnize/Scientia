@@ -10,6 +10,7 @@ router.get("/", async (req, res) => {
     const timeResult = await pool.query("SELECT LOCALTIMESTAMP::text AS now");
 
     const universities = await pool.query("SELECT * FROM universities ORDER BY id");
+    const schools = await pool.query("SELECT * FROM schools ORDER BY name");
     const programmes = await pool.query("SELECT * FROM programmes ORDER BY name");
     const courses = await pool.query("SELECT * FROM courses ORDER BY code");
 
@@ -27,6 +28,7 @@ router.get("/", async (req, res) => {
     res.json({
       syncedAt: timeResult.rows[0].now,
       universities: universities.rows,
+      schools: schools.rows,
       programmes: programmes.rows,
       courses: courses.rows,
       materials: materials.rows,
