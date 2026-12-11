@@ -81,11 +81,16 @@ router.post("/", limitUploads, (req, res) => {
       return res.status(400).json({ error: "This file is not a real PDF. Please choose a PDF file." });
     }
 
-    const { university_id, programme_id, year_of_study, course_code, exam_year, type, title } = req.body;
+    const { university_id, school_id, programme_id, year_of_study, course_code, exam_year, type, title } = req.body;
 
     if (!/^\d+$/.test(university_id || "")) {
       fs.unlinkSync(req.file.path);
       return res.status(400).json({ error: "Please choose a university" });
+    }
+
+    if (school_id && !/^\d+$/.test(school_id)) {
+      fs.unlinkSync(req.file.path);
+      return res.status(400).json({ error: "Please choose a school" });
     }
 
     if (programme_id && !/^\d+$/.test(programme_id)) {
@@ -114,12 +119,28 @@ router.post("/", limitUploads, (req, res) => {
     }
 
     try {
+      if (school_id) {
+        const schoolResult = await pool.query(
+          "SELECT id FROM schools WHERE id = $1 AND university_id = $2",
+          [school_id, university_id]
+        );
+        if (schoolResult.rows.length === 0) {
+          fs.unlinkSync(req.file.path);
+          return res.status(400).json({ error: "This school does not belong to this university" });
+        }
+      }
+
       let sql =
         "SELECT courses.id FROM courses " +
         "JOIN programmes ON programmes.id = courses.programme_id " +
         "WHERE programmes.university_id = $1 " +
         "AND UPPER(REPLACE(courses.code, ' ', '')) = UPPER(REPLACE($2, ' ', ''))";
       const values = [university_id, course_code];
+
+      if (school_id) {
+        values.push(school_id);
+        sql = sql + " AND programmes.school_id = $" + values.length;
+      }
 
       if (programme_id) {
         values.push(programme_id);

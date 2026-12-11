@@ -4,12 +4,22 @@ CREATE TABLE universities (
   short_name TEXT NOT NULL UNIQUE
 );
 
+CREATE TABLE schools (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  university_id INTEGER NOT NULL REFERENCES universities(id),
+  UNIQUE (university_id, name),
+  UNIQUE (id, university_id)
+);
+
 CREATE TABLE programmes (
   id SERIAL PRIMARY KEY,
   name TEXT NOT NULL,
   university_id INTEGER NOT NULL REFERENCES universities(id),
+  school_id INTEGER NOT NULL,
   years INTEGER NOT NULL,
-  UNIQUE (university_id, name)
+  UNIQUE (university_id, name),
+  FOREIGN KEY (school_id, university_id) REFERENCES schools(id, university_id)
 );
 
 CREATE TABLE courses (
@@ -40,3 +50,24 @@ INSERT INTO universities (name, short_name) VALUES
   ('University of Zambia', 'UNZA'),
   ('Copperbelt University', 'CBU'),
   ('Levy Mwanawasa Medical University', 'LMMU');
+
+INSERT INTO schools (university_id, name)
+SELECT universities.id, school_names.name
+FROM universities
+CROSS JOIN (VALUES
+  ('School of Agricultural Sciences'),
+  ('School of Education'),
+  ('School of Engineering'),
+  ('Graduate School of Business'),
+  ('School of Health Sciences'),
+  ('School of Humanities and Social Sciences'),
+  ('School of Law'),
+  ('School of Medicine'),
+  ('School of Mines'),
+  ('School of Natural and Applied Sciences'),
+  ('School of Nursing Sciences'),
+  ('School of Public Health'),
+  ('School of Veterinary Medicine')
+) AS school_names(name)
+WHERE universities.name = 'University of Zambia'
+ON CONFLICT (university_id, name) DO NOTHING;

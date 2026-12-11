@@ -20,6 +20,32 @@ router.get("/universities", async (req, res) => {
   }
 });
 
+router.get("/universities/:id/schools", async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT * FROM schools WHERE university_id = $1 ORDER BY name",
+      [req.params.id]
+    );
+    res.json(result.rows);
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not get schools" });
+  }
+});
+
+router.get("/schools/:id/programmes", async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT * FROM programmes WHERE school_id = $1 ORDER BY name",
+      [req.params.id]
+    );
+    res.json(result.rows);
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not get programmes" });
+  }
+});
+
 router.get("/universities/:id/programmes", async (req, res) => {
   try {
     const result = await pool.query(
