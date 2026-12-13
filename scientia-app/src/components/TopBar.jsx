@@ -76,7 +76,7 @@ function TopBar({ back, crumb, showUpload = true, right }) {
           {newMaterials.map((material) => {
             const course = getCourse(material.course_id);
             return (
-              <Link key={material.id} to={"/c/" + material.course_id} className="pop-row" onClick={closeBell}>
+              <Link key={material.id} to={"/course/" + material.course_id} className="pop-row" onClick={closeBell}>
                 <b>{course ? course.code : ""}</b> {material.title}
               </Link>
             );

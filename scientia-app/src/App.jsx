@@ -35,10 +35,10 @@ function App() {
     <div className="app" data-sync={syncCount}>
       <Routes>
         <Route path="/" element={<Front />} />
-        <Route path="/u/:universityId" element={<Schools />} />
-        <Route path="/s/:schoolId" element={<Programmes />} />
-        <Route path="/p/:programmeId/y/:year" element={<Year />} />
-        <Route path="/c/:courseId" element={<Course />} />
+        <Route path="/uni/:universityId" element={<Schools />} />
+        <Route path="/school/:schoolId" element={<Programmes />} />
+        <Route path="/programme/:programmeId/y/:year" element={<Year />} />
+        <Route path="/course/:courseId" element={<Course />} />
         <Route path="/read/:materialId" element={<Reader />} />
         <Route path="/upload" element={<Upload />} />
         <Route path="/admin-approvals" element={<AdminApprovals />} />

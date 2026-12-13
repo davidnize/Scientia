@@ -29,7 +29,7 @@ function Year() {
 
         <div className="list">
           {courses.map((course) => (
-            <Link key={course.id} to={"/c/" + course.id} className="btn">
+            <Link key={course.id} to={"/course/" + course.id} className="btn">
               <span>
                 {course.code}
                 <span className="btn-sub">{course.name}</span>

@@ -28,7 +28,7 @@ function Schools() {
 
         <div className="list">
           {schools.map((school) => (
-            <Link key={school.id} to={"/s/" + school.id} className="btn">
+            <Link key={school.id} to={"/school/" + school.id} className="btn">
               {school.name}
               <Icon name="chevron" size={18} />
             </Link>

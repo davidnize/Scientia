@@ -6,7 +6,7 @@ function UniversityCard({ university }) {
   if (university.short_name === "UNZA") badge = "UZ";
 
   return (
-    <Link to={"/u/" + university.id} className="ucard">
+    <Link to={"/uni/" + university.id} className="ucard">
       <div className="utop">
         <span className="badge">{badge}</span>
         <Icon name="chevron" size={20} />
