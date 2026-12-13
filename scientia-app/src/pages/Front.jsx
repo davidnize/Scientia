@@ -21,7 +21,7 @@ function Front() {
     const programme = getProgramme(remembered.programmeId);
     if (university && programme) {
       continueText = university.short_name + " · " + programme.name + " · " + yearName(remembered.year);
-      continueLink = "/p/" + programme.id + "/y/" + remembered.year;
+      continueLink = "/programme/" + programme.id + "/y/" + remembered.year;
     }
   }
 
@@ -46,7 +46,7 @@ function Front() {
               const university = getCourseUniversity(course);
               const programme = getCourseProgramme(course);
               return (
-                <Link key={course.id} to={"/c/" + course.id} className="grow">
+                <Link key={course.id} to={"/course/" + course.id} className="grow">
                   <span>
                     <b>{course.code}</b> <span className="muted">{course.name}</span>
                   </span>

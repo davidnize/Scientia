@@ -17,7 +17,7 @@ function Programmes() {
   );
 
   function pickYear(year) {
-    navigate("/p/" + picked.id + "/y/" + year);
+    navigate("/programme/" + picked.id + "/y/" + year);
   }
 
   return (
