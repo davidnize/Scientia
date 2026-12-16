@@ -95,9 +95,9 @@ function Upload() {
 
   function chooseFiles(event) {
     const chosen = Array.from(event.target.files);
-    const good = chosen.filter((file) => file.type === "application/pdf" && file.size <= 20 * 1024 * 1024);
+    const good = chosen.filter((file) => file.type === "application/pdf" && file.size <= 10 * 1024 * 1024);
     if (good.length < chosen.length) {
-      setMessage("Only PDF files up to 20 MB can be uploaded.");
+      setMessage("Only PDF files up to 10 MB can be uploaded.");
     } else {
       setMessage("");
     }
@@ -244,7 +244,7 @@ function Upload() {
             <label className="drop">
               <Icon name="upload" />
               <b>Choose files</b>
-              <span className="muted small">PDF, up to 20 MB each · you can pick several</span>
+              <span className="muted small">PDF, up to 10 MB each · you can pick several</span>
               <input type="file" accept="application/pdf" multiple onChange={chooseFiles} hidden />
             </label>
 
