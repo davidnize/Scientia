@@ -41,7 +41,7 @@ function Reader() {
         let response;
         if (adminMode) {
           response = await fetch(API_URL + "/admin/files/" + materialId, {
-            headers: { "x-admin-key": sessionStorage.getItem("scientia-admin-key") || "" },
+            headers: { "x-admin-key": localStorage.getItem("scientia-admin-key") || "" },
           });
         } else {
           response = await fetch(API_URL + "/files/" + materialId);
