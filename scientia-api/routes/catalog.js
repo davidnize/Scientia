@@ -3,6 +3,7 @@ import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
 import pool from "../db.js";
+import { sendDriveFile } from "../gdrive.js";
 
 const router = express.Router();
 
@@ -117,6 +118,11 @@ router.get("/files/:id", async (req, res) => {
     }
 
     const fileUrl = result.rows[0].file_url;
+
+    if (fileUrl.startsWith("gdrive:")) {
+      const driveFileId = fileUrl.slice("gdrive:".length);
+      return await sendDriveFile(driveFileId, res);
+    }
 
     if (fileUrl.startsWith("http")) {
       return res.redirect(fileUrl);

@@ -4,6 +4,7 @@ import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
 import pool from "../db.js";
+import { isDriveEnabled, uploadToDrive } from "../gdrive.js";
 
 const router = express.Router();
 
@@ -23,7 +24,7 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage: storage,
-  limits: { fileSize: 20 * 1024 * 1024 },
+  limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     if (file.mimetype === "application/pdf") {
       cb(null, true);
@@ -164,6 +165,19 @@ router.post("/", limitUploads, (req, res) => {
         return res.status(400).json({ error: "More than one programme has " + course_code + ". Please choose your programme and year of study." });
       }
 
+      // When Google Drive is set up, save the PDF there instead of on this server's disk
+      let fileUrl = req.file.filename;
+      if (isDriveEnabled()) {
+        try {
+          const driveFileId = await uploadToDrive(req.file.path, req.file.filename);
+          fileUrl = "gdrive:" + driveFileId;
+        } finally {
+          if (fs.existsSync(req.file.path)) {
+            fs.unlinkSync(req.file.path);
+          }
+        }
+      }
+
       const year = exam_year ? Number(exam_year) : null;
       let finalTitle = title;
       if (!finalTitle) {
@@ -174,13 +188,15 @@ router.post("/", limitUploads, (req, res) => {
         "INSERT INTO materials (title, type, exam_year, file_url, file_size, course_id, status) " +
           "VALUES ($1, $2, $3, $4, $5, $6, 'pending') " +
           "RETURNING id, title, type, exam_year, status, updated_at",
-        [finalTitle, type, year, req.file.filename, req.file.size, courseResult.rows[0].id]
+        [finalTitle, type, year, fileUrl, req.file.size, courseResult.rows[0].id]
       );
 
       res.status(201).json(result.rows[0]);
     } catch (error) {
       console.error(error.message);
-      fs.unlinkSync(req.file.path);
+      if (fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
       res.status(500).json({ error: "Could not save the upload" });
     }
   });

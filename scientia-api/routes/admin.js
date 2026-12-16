@@ -4,6 +4,7 @@ import fs from "fs";
 import { fileURLToPath } from "url";
 import pool from "../db.js";
 import requireAdmin from "../middleware/requireAdmin.js";
+import { sendDriveFile } from "../gdrive.js";
 
 const router = express.Router();
 
@@ -77,7 +78,13 @@ router.get("/files/:id", async (req, res) => {
     if (result.rows.length === 0 || !result.rows[0].file_url) {
       return res.status(404).json({ error: "File not found" });
     }
-    const filePath = path.join(uploadsFolder, path.basename(result.rows[0].file_url));
+    const fileUrl = result.rows[0].file_url;
+    if (fileUrl.startsWith("gdrive:")) {
+      const driveFileId = fileUrl.slice("gdrive:".length);
+      return await sendDriveFile(driveFileId, res);
+    }
+
+    const filePath = path.join(uploadsFolder, path.basename(fileUrl));
     if (!fs.existsSync(filePath)) {
       return res.status(404).json({ error: "File not found" });
     }
