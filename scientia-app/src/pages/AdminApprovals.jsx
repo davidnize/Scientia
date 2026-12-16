@@ -10,6 +10,7 @@ function AdminApprovals() {
   const [typedKey, setTypedKey] = useState("");
   const [pending, setPending] = useState([]);
   const [reports, setReports] = useState([]);
+  const [suggestions, setSuggestions] = useState([]);
   const [error, setError] = useState("");
 
   async function loadPending(key) {
@@ -25,6 +26,8 @@ function AdminApprovals() {
       setPending(await response.json());
       const reportsResponse = await fetch(API_URL + "/admin/reports", { headers: headers });
       setReports(await reportsResponse.json());
+      const suggestionsResponse = await fetch(API_URL + "/admin/suggestions", { headers: headers });
+      setSuggestions(await suggestionsResponse.json());
     } catch (loadError) {
       setError("Could not reach the server.");
     }
@@ -46,6 +49,18 @@ function AdminApprovals() {
     setAdminKey("");
     setTypedKey("");
     setError("");
+  }
+
+  async function markSuggestionDone(id) {
+    const response = await fetch(API_URL + "/admin/suggestions/" + id + "/done", {
+      method: "POST",
+      headers: { "x-admin-key": adminKey },
+    });
+    if (response.ok) {
+      setSuggestions(suggestions.map((item) => (item.id === id ? { ...item, status: "done" } : item)));
+    } else {
+      setError("Could not mark this suggestion as done.");
+    }
   }
 
   async function decide(id, action) {
@@ -118,6 +133,28 @@ function AdminApprovals() {
           <div key={index} className="grow">
             <span>File #{report.material_id}: {report.reason}</span>
             <span className="muted small">{report.created_at ? String(report.created_at).slice(0, 10) : ""}</span>
+          </div>
+        ))}
+
+        <div className="subh">Suggestions</div>
+        {suggestions.length === 0 && <p className="muted small">No suggestions.</p>}
+        {suggestions.map((item) => (
+          <div key={item.id} className="approval">
+            <div>
+              <div>
+                <span className="tag">{item.about}</span>
+                <span className="tag">{item.action}</span>
+                {item.university && <span className="tag">{item.university}</span>}
+                <span className="status status-pending">{item.status}</span>
+              </div>
+              <div className="fm">{item.details}</div>
+              <div className="fm">
+                {item.contact ? item.contact + " · " : ""}{item.created_at ? String(item.created_at).slice(0, 10) : ""}
+              </div>
+            </div>
+            {item.status !== "done" && (
+              <button className="ghost small-btn" onClick={() => markSuggestionDone(item.id)}>Mark done</button>
+            )}
           </div>
         ))}
       </div>

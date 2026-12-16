@@ -251,3 +251,31 @@ h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02
   .bell-wrap:has(.popover) .icon-btn::after,
   .theme-wrap:has(.popover) .icon-btn::after { display: none; }
 }
+
+/* suggest a change */
+.suggest-btn.active { background: var(--accent-soft); color: var(--accent); }
+.form textarea {
+  width: 100%; display: block; min-height: 150px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface); padding: 12px 14px; font: inherit; font-size: 15px; color: var(--text);
+  outline: none; resize: none; line-height: 1.45;
+}
+.form textarea:focus { border-color: var(--accent); }
+.form textarea::placeholder, .form input::placeholder { color: var(--text3); }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-label { font-size: 13px; font-weight: 500; color: var(--text2); }
+.actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.actions .chip { height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; }
+.opt { font-weight: 400; color: var(--text3); }
+.done {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 40px 20px 28px;
+  border-radius: 16px; background: var(--surface); border: 1px solid var(--border);
+}
+.done-ic { width: 76px; height: 76px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; margin-bottom: 6px; }
+.done h1 { padding-top: 0; font-size: 24px; }
+.done .primary, .done .ghost { width: 100%; margin-top: 6px; }
+.summary {
+  width: 100%; text-align: left; background: var(--bg); border-radius: 12px; padding: 12px 14px; font-size: 14px;
+  color: var(--text2); display: flex; flex-direction: column; gap: 6px; margin-top: 6px;
+}
+.summary b { color: var(--text); font-weight: 600; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 9px; background: var(--accent-soft); color: var(--accent); margin-right: 4px; }
