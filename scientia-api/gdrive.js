@@ -1,9 +1,6 @@
 import fs from "fs";
 import { Readable } from "stream";
 
-// Small helper for saving and reading PDFs in Google Drive.
-// It only uses Node's built-in fetch and fs, so no extra packages are needed.
-
 let savedToken = null;
 let tokenExpiresAt = 0;
 
@@ -11,8 +8,6 @@ export function isDriveEnabled() {
   return Boolean(process.env.GOOGLE_REFRESH_TOKEN);
 }
 
-// Gets a fresh access token using the refresh token.
-// The token is reused until it is close to expiring (about 1 hour).
 export async function getAccessToken() {
   if (savedToken && Date.now() < tokenExpiresAt) {
     return savedToken;
@@ -41,14 +36,10 @@ export async function getAccessToken() {
   return savedToken;
 }
 
-// Uploads a PDF from disk to the Google Drive folder using a resumable upload.
-// The file is streamed from disk, so big PDFs do not fill up memory.
-// Returns the new Google Drive file id.
 export async function uploadToDrive(filePath, fileName) {
   const token = await getAccessToken();
   const fileSize = fs.statSync(filePath).size;
 
-  // Step 1: start the resumable upload and get the upload link
   const startResponse = await fetch(
     "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable",
     {
@@ -75,7 +66,6 @@ export async function uploadToDrive(filePath, fileName) {
     throw new Error("Google Drive did not return an upload link");
   }
 
-  // Step 2: send the file itself to the upload link
   const uploadResponse = await fetch(uploadUrl, {
     method: "PUT",
     headers: {
@@ -94,7 +84,6 @@ export async function uploadToDrive(filePath, fileName) {
   return uploaded.id;
 }
 
-// Downloads a PDF from Google Drive and sends it to the browser as a stream.
 export async function sendDriveFile(fileId, res) {
   const token = await getAccessToken();
 
@@ -115,7 +104,6 @@ export async function sendDriveFile(fileId, res) {
   Readable.fromWeb(driveResponse.body).pipe(res);
 }
 
-// Deletes a file from Google Drive (used for cleaning up test files).
 export async function deleteDriveFile(fileId) {
   const token = await getAccessToken();
 
