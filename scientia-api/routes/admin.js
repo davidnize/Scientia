@@ -4,7 +4,6 @@ import fs from "fs";
 import { fileURLToPath } from "url";
 import pool from "../db.js";
 import requireAdmin from "../middleware/requireAdmin.js";
-import { sendDriveFile } from "../gdrive.js";
 
 const router = express.Router();
 
@@ -78,13 +77,7 @@ router.get("/files/:id", async (req, res) => {
     if (result.rows.length === 0 || !result.rows[0].file_url) {
       return res.status(404).json({ error: "File not found" });
     }
-    const fileUrl = result.rows[0].file_url;
-    if (fileUrl.startsWith("gdrive:")) {
-      const driveFileId = fileUrl.slice("gdrive:".length);
-      return await sendDriveFile(driveFileId, res);
-    }
-
-    const filePath = path.join(uploadsFolder, path.basename(fileUrl));
+    const filePath = path.join(uploadsFolder, path.basename(result.rows[0].file_url));
     if (!fs.existsSync(filePath)) {
       return res.status(404).json({ error: "File not found" });
     }
@@ -112,40 +105,6 @@ router.get("/reports", (req, res) => {
     }
   }
   res.json(reports.reverse());
-});
-
-router.get("/suggestions", async (req, res) => {
-  try {
-    let result;
-    if (req.query.status) {
-      result = await pool.query(
-        "SELECT * FROM suggestions WHERE status = $1 ORDER BY created_at DESC, id DESC",
-        [req.query.status]
-      );
-    } else {
-      result = await pool.query("SELECT * FROM suggestions ORDER BY created_at DESC, id DESC");
-    }
-    res.json(result.rows);
-  } catch (error) {
-    console.error(error.message);
-    res.status(500).json({ error: "Could not get suggestions" });
-  }
-});
-
-router.post("/suggestions/:id/done", async (req, res) => {
-  try {
-    const result = await pool.query(
-      "UPDATE suggestions SET status = 'done' WHERE id = $1 RETURNING id, status",
-      [req.params.id]
-    );
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: "Suggestion not found" });
-    }
-    res.json(result.rows[0]);
-  } catch (error) {
-    console.error(error.message);
-    res.status(500).json({ error: "Could not mark suggestion as done" });
-  }
 });
 
 export default router;
