@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getNewMaterials, clearNewMaterials, getCourse } from "../db/localDb";
 import ThemeSwitcher from "./ThemeSwitcher";
@@ -33,6 +33,28 @@ function TopBar({ back, crumb, showUpload = true, right }) {
   const navigate = useNavigate();
   const [bellOpen, setBellOpen] = useState(false);
   const newMaterials = getNewMaterials();
+  const holdTimer = useRef(null);
+  const holdDone = useRef(false);
+
+  function startHold() {
+    holdDone.current = false;
+    holdTimer.current = setTimeout(() => {
+      holdDone.current = true;
+      navigate("/admin-approvals");
+    }, 3000);
+  }
+
+  function stopHold() {
+    clearTimeout(holdTimer.current);
+  }
+
+  function brandClick(event) {
+    // if the logo was held for 3 seconds, don't go back home after the hold
+    if (holdDone.current) {
+      event.preventDefault();
+      holdDone.current = false;
+    }
+  }
 
   function closeBell() {
     setBellOpen(false);
@@ -43,13 +65,16 @@ function TopBar({ back, crumb, showUpload = true, right }) {
     <header className="bar">
       {back ? (
         <>
-          <button className="icon-btn" onClick={() => navigate(-1)} aria-label="Back">
+          <button className="icon-btn" onClick={() => navigate(-1)} aria-label="Back" data-tip="Back">
             <Icon name="back" />
           </button>
           <span className="crumb">{crumb}</span>
         </>
       ) : (
-        <Link to="/" className="brand">
+        <Link to="/" className="brand" onClick={brandClick}
+          onMouseDown={startHold} onMouseUp={stopHold} onMouseLeave={stopHold}
+          onTouchStart={startHold} onTouchEnd={stopHold}
+          onContextMenu={(event) => event.preventDefault()}>
           <span className="mark"><Icon name="book" size={18} /></span>
           <b>Scientia</b>
         </Link>
@@ -58,31 +83,32 @@ function TopBar({ back, crumb, showUpload = true, right }) {
       <div className="bar-right">
         {right}
         {showUpload && (
-          <Link to="/upload" className="icon-btn" aria-label="Upload">
+          <Link to="/upload" className="icon-btn" aria-label="Upload" data-tip="Upload">
             <Icon name="upload" />
           </Link>
         )}
-        <button className="icon-btn bell" onClick={() => (bellOpen ? closeBell() : setBellOpen(true))} aria-label="New papers">
-          <Icon name="bell" />
-          {newMaterials.length > 0 && <span className="nbadge">{newMaterials.length}</span>}
-        </button>
+        <div className="bell-wrap" onMouseEnter={() => setBellOpen(true)} onMouseLeave={closeBell}>
+          <button className="icon-btn bell" data-tip="Notifications" onClick={() => (bellOpen ? closeBell() : setBellOpen(true))} aria-label="New papers">
+            <Icon name="bell" />
+            {newMaterials.length > 0 && <span className="nbadge">{newMaterials.length}</span>}
+          </button>
+          {bellOpen && (
+            <div className="popover bell-pop">
+              <div className="pop-title">New papers</div>
+              {newMaterials.length === 0 && <p className="muted small">Nothing new yet.</p>}
+              {newMaterials.map((material) => {
+                const course = getCourse(material.course_id);
+                return (
+                  <Link key={material.id} to={"/course/" + material.course_id} className="pop-row" onClick={closeBell}>
+                    <b>{course ? course.code : ""}</b> {material.title}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
         <ThemeSwitcher />
       </div>
-
-      {bellOpen && (
-        <div className="popover bell-pop">
-          <div className="pop-title">New papers</div>
-          {newMaterials.length === 0 && <p className="muted small">Nothing new yet.</p>}
-          {newMaterials.map((material) => {
-            const course = getCourse(material.course_id);
-            return (
-              <Link key={material.id} to={"/course/" + material.course_id} className="pop-row" onClick={closeBell}>
-                <b>{course ? course.code : ""}</b> {material.title}
-              </Link>
-            );
-          })}
-        </div>
-      )}
     </header>
   );
 }

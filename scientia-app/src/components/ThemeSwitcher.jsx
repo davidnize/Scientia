@@ -27,8 +27,8 @@ function ThemeSwitcher() {
   }
 
   return (
-    <div className="theme-wrap">
-      <button className="icon-btn" onClick={() => setOpen(!open)} aria-label="Theme">
+    <div className="theme-wrap" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+      <button className="icon-btn" data-tip="Theme" onClick={() => setOpen(!open)} aria-label="Theme">
         <Icon name="palette" />
       </button>
       {open && (

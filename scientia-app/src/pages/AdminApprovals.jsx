@@ -6,7 +6,7 @@ import { yearName } from "../components/YearPicker";
 import { API_URL } from "../db/sync";
 
 function AdminApprovals() {
-  const [adminKey, setAdminKey] = useState(sessionStorage.getItem("scientia-admin-key") || "");
+  const [adminKey, setAdminKey] = useState(localStorage.getItem("scientia-admin-key") || "");
   const [typedKey, setTypedKey] = useState("");
   const [pending, setPending] = useState([]);
   const [reports, setReports] = useState([]);
@@ -17,7 +17,7 @@ function AdminApprovals() {
       const headers = { "x-admin-key": key };
       const response = await fetch(API_URL + "/admin/pending", { headers: headers });
       if (response.status === 401) {
-        sessionStorage.removeItem("scientia-admin-key");
+        localStorage.removeItem("scientia-admin-key");
         setAdminKey("");
         setError("Wrong admin key.");
         return;
@@ -37,8 +37,15 @@ function AdminApprovals() {
   function handleLogin(event) {
     event.preventDefault();
     setError("");
-    sessionStorage.setItem("scientia-admin-key", typedKey);
+    localStorage.setItem("scientia-admin-key", typedKey);
     setAdminKey(typedKey);
+  }
+
+  function handleLogout() {
+    localStorage.removeItem("scientia-admin-key");
+    setAdminKey("");
+    setTypedKey("");
+    setError("");
   }
 
   async function decide(id, action) {
@@ -72,7 +79,12 @@ function AdminApprovals() {
 
   return (
     <div className="page">
-      <TopBar back crumb="Admin" showUpload={false} right={<span className="only-you">Only you</span>} />
+      <TopBar back crumb="Admin" showUpload={false} right={
+          <>
+            <span className="only-you">Only you</span>
+            <button className="ghost small-btn" onClick={handleLogout}>Log out</button>
+          </>
+        } />
 
       <div className="stack">
         <div>
