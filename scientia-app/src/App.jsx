@@ -11,6 +11,7 @@ import Course from "./pages/Course";
 import Reader from "./pages/Reader";
 import Upload from "./pages/Upload";
 import AdminApprovals from "./pages/AdminApprovals";
+import Suggest from "./pages/Suggest";
 
 function App() {
   const [ready, setReady] = useState(false);
@@ -41,6 +42,7 @@ function App() {
         <Route path="/course/:courseId" element={<Course />} />
         <Route path="/read/:materialId" element={<Reader />} />
         <Route path="/upload" element={<Upload />} />
+        <Route path="/suggest" element={<Suggest />} />
         <Route path="/admin-approvals" element={<AdminApprovals />} />
         <Route path="*" element={<Front />} />
       </Routes>

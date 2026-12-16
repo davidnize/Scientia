@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { getNewMaterials, clearNewMaterials, getCourse } from "../db/localDb";
 import ThemeSwitcher from "./ThemeSwitcher";
 
@@ -17,6 +17,11 @@ const iconPaths = {
   close: "M6 6l12 12M18 6L6 18",
   file: "M7 3h7l5 5v13H7zM14 3v5h5",
   trash: "M5 7h14M10 7V4h4v3M7 7l1 14h8l1-14",
+  bulb: "M9 18h6M10 21.5h4M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.6.5.8 1.1.8 1.7v1h6v-1c0-.6.2-1.2.8-1.7A6.5 6.5 0 0 0 12 2.5z",
+  plus: "M12 5v14M5 12h12",
+  minus: "M5 12h14",
+  pencil: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
+  send: "M21 3L10 14M21 3l-7 18-4-7-7-4z",
   palette: "M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.5-1.5 0-1.2-1-1.5-1-2.5 0-.8.7-1.5 1.5-1.5H17a4 4 0 0 0 4-4c0-4.4-4-8.5-9-8.5z",
 };
 
@@ -31,6 +36,7 @@ export function Icon({ name, size = 22 }) {
 
 function TopBar({ back, crumb, showUpload = true, right }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [bellOpen, setBellOpen] = useState(false);
   const newMaterials = getNewMaterials();
   const holdTimer = useRef(null);
@@ -82,6 +88,10 @@ function TopBar({ back, crumb, showUpload = true, right }) {
 
       <div className="bar-right">
         {right}
+        <Link to="/suggest" className={"icon-btn suggest-btn" + (location.pathname === "/suggest" ? " active" : "")}
+          aria-label="Suggest a change" data-tip="Suggest a change">
+          <Icon name="bulb" />
+        </Link>
         {showUpload && (
           <Link to="/upload" className="icon-btn" aria-label="Upload" data-tip="Upload">
             <Icon name="upload" />

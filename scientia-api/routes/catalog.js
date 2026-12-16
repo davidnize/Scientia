@@ -173,4 +173,52 @@ router.post("/reports", limitReports, (req, res) => {
   res.status(201).json({ message: "Thanks, we will check it" });
 });
 
+const suggestionHits = {};
+const SUGGESTION_LIMIT = 5;
+const SUGGESTION_WINDOW_MS = 15 * 60 * 1000;
+const MAX_DETAILS_LENGTH = 1000;
+const SUGGESTION_ABOUT = ["school", "programme", "course", "other"];
+const SUGGESTION_ACTIONS = ["add", "remove", "fix"];
+
+function limitSuggestions(req, res, next) {
+  const now = Date.now();
+  const ip = req.ip || "unknown";
+  const recent = (suggestionHits[ip] || []).filter((time) => now - time < SUGGESTION_WINDOW_MS);
+
+  if (recent.length >= SUGGESTION_LIMIT) {
+    return res.status(429).json({ error: "Too many suggestions. Please wait a while and try again." });
+  }
+
+  recent.push(now);
+  suggestionHits[ip] = recent;
+  next();
+}
+
+router.post("/suggestions", limitSuggestions, async (req, res) => {
+  const { about, action, university, details, contact } = req.body || {};
+
+  if (!about || !action || !details || typeof details !== "string" || details.trim() === "") {
+    return res.status(400).json({ error: "about, action and details are required" });
+  }
+
+  if (!SUGGESTION_ABOUT.includes(about) || !SUGGESTION_ACTIONS.includes(action)) {
+    return res.status(400).json({ error: "about must be school, programme, course or other, and action must be add, remove or fix" });
+  }
+
+  if (details.length > MAX_DETAILS_LENGTH) {
+    return res.status(400).json({ error: "Details must be " + MAX_DETAILS_LENGTH + " characters or less" });
+  }
+
+  try {
+    await pool.query(
+      "INSERT INTO suggestions (about, action, university, details, contact) VALUES ($1, $2, $3, $4, $5)",
+      [about, action, university || null, details.trim(), contact || null]
+    );
+    res.status(201).json({ message: "Thanks! We'll review it." });
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not save suggestion" });
+  }
+});
+
 export default router;

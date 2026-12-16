@@ -71,3 +71,14 @@ CROSS JOIN (VALUES
 ) AS school_names(name)
 WHERE universities.name = 'University of Zambia'
 ON CONFLICT (university_id, name) DO NOTHING;
+
+CREATE TABLE suggestions (
+  id SERIAL PRIMARY KEY,
+  about TEXT NOT NULL,
+  action TEXT NOT NULL,
+  university TEXT,
+  details TEXT NOT NULL,
+  contact TEXT,
+  status TEXT DEFAULT 'new',
+  created_at TIMESTAMP DEFAULT NOW()
+);
