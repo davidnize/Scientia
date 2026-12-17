@@ -23,6 +23,7 @@ function AdminApprovals() {
   const [typedKey, setTypedKey] = useState("");
   const [pending, setPending] = useState([]);
   const [reports, setReports] = useState([]);
+  const [suggestions, setSuggestions] = useState([]);
   const [error, setError] = useState("");
 
   async function loadPending(key) {
@@ -52,6 +53,15 @@ function AdminApprovals() {
         setReports([]);
         setError(errorText(reportsData, "Could not load reports."));
       }
+
+      const suggestionsResponse = await fetch(API_URL + "/admin/suggestions", { headers: headers });
+      const suggestionsData = await readJson(suggestionsResponse);
+      if (suggestionsResponse.ok && Array.isArray(suggestionsData)) {
+        setSuggestions(suggestionsData);
+      } else {
+        setSuggestions([]);
+        setError(errorText(suggestionsData, "Could not load suggestions."));
+      }
     } catch (loadError) {
       setError("Could not reach the server.");
     }
@@ -66,6 +76,22 @@ function AdminApprovals() {
     setError("");
     localStorage.setItem("scientia-admin-key", typedKey);
     setAdminKey(typedKey);
+  }
+
+  async function markSuggestionDone(id) {
+    try {
+      const response = await fetch(API_URL + "/admin/suggestions/" + id + "/done", {
+        method: "POST",
+        headers: { "x-admin-key": adminKey },
+      });
+      if (response.ok) {
+        setSuggestions(suggestions.map((item) => (item.id === id ? { ...item, status: "done" } : item)));
+      } else {
+        setError("Could not mark this suggestion as done.");
+      }
+    } catch (doneError) {
+      setError("Could not reach the server.");
+    }
   }
 
   async function decide(id, action) {
@@ -136,6 +162,27 @@ function AdminApprovals() {
           </div>
         ))}
 
+        <div className="subh">Suggestions</div>
+        {suggestions.length === 0 && <p className="muted small">No suggestions.</p>}
+        {suggestions.map((item) => (
+          <div key={item.id} className="approval">
+            <div>
+              <div>
+                <span className="tag">{item.about}</span>
+                <span className="tag">{item.action}</span>
+                {item.university && <span className="tag">{item.university}</span>}
+                <span className="status status-pending">{item.status}</span>
+              </div>
+              <div className="fm">{item.details}</div>
+              <div className="fm">
+                {item.contact ? item.contact + " · " : ""}{item.created_at ? String(item.created_at).slice(0, 10) : ""}
+              </div>
+            </div>
+            {item.status !== "done" && (
+              <button className="ghost small-btn" onClick={() => markSuggestionDone(item.id)}>Mark done</button>
+            )}
+          </div>
+        ))}
       </div>
     </div>
   );

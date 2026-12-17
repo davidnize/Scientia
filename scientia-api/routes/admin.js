@@ -107,4 +107,33 @@ router.get("/reports", (req, res) => {
   res.json(reports.reverse());
 });
 
+
+router.get("/suggestions", async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT * FROM suggestions WHERE status <> 'done' ORDER BY created_at DESC, id DESC"
+    );
+    res.json(result.rows);
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not get suggestions" });
+  }
+});
+
+router.post("/suggestions/:id/done", async (req, res) => {
+  try {
+    const result = await pool.query(
+      "UPDATE suggestions SET status = 'done' WHERE id = $1 RETURNING id, status",
+      [req.params.id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Suggestion not found" });
+    }
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not mark suggestion as done" });
+  }
+});
+
 export default router;
