@@ -3,6 +3,7 @@ import { Routes, Route } from "react-router-dom";
 import { openLocalDb } from "./db/localDb";
 import { startBackgroundSync } from "./db/sync";
 import { loadSavedTheme } from "./components/ThemeSwitcher";
+import AppUpdater from "./components/AppUpdater";
 import Front from "./pages/Front";
 import Schools from "./pages/Schools";
 import Programmes from "./pages/Programmes";
@@ -46,6 +47,7 @@ function App() {
         <Route path="/admin-approvals" element={<AdminApprovals />} />
         <Route path="*" element={<Front />} />
       </Routes>
+      <AppUpdater />
     </div>
   );
 }
