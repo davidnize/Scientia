@@ -130,17 +130,16 @@ function AdminApprovals() {
 
   return (
     <div className="page">
-      <TopBar back crumb="Admin" showUpload={false} right={
-          <>
-            <span className="only-you">Only you</span>
-            <button className="ghost small-btn" onClick={handleLogout}>Log out</button>
-          </>
-        } />
+      <TopBar back crumb="Admin" showUpload={false} />
 
       <div className="stack">
         <div>
           <h1>Pending approvals</h1>
           <div className="sub">{pending.length} files waiting for your review</div>
+          <div className="admin-actions">
+            <span className="only-you">Only you</span>
+            <button className="ghost small-btn" onClick={handleLogout}>Log out</button>
+          </div>
         </div>
         {error && <p className="muted small">{error}</p>}
 

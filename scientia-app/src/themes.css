@@ -72,7 +72,10 @@ button:disabled { opacity: 0.5; cursor: default; }
   background: var(--accent); color: var(--on-accent); font-size: 10px; line-height: 17px; font-weight: 700; text-align: center;
   box-shadow: 0 0 0 2px var(--bg);
 }
-.only-you { font-size: 12px; font-weight: 600; color: var(--text2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; margin-right: 4px; }
+.only-you { font-size: 12px; font-weight: 600; color: var(--text2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; margin-right: 4px; white-space: nowrap; }
+.admin-actions { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.admin-actions .only-you { margin-right: 0; }
+.admin-actions .ghost { white-space: nowrap; }
 
 .theme-wrap { position: relative; }
 .popover {
