@@ -54,20 +54,20 @@ function TopBar({ back, crumb, showUpload = true, right }) {
     async function loadAdminNotifications() {
       const headers = { "x-admin-key": adminKey };
       try {
-        const pendingResponse = await fetch(API_URL + "/admin/pending", { headers: headers });
-        const pendingData = await pendingResponse.json();
-        if (pendingResponse.ok && Array.isArray(pendingData)) setPendingUploads(pendingData);
-
-        const suggestionsResponse = await fetch(API_URL + "/admin/suggestions", { headers: headers });
-        const suggestionsData = await suggestionsResponse.json();
-        if (suggestionsResponse.ok && Array.isArray(suggestionsData)) setSuggestions(suggestionsData);
+        // One request gets both the pending uploads and the suggestions
+        const overviewResponse = await fetch(API_URL + "/admin/overview", { headers: headers });
+        const overviewData = await overviewResponse.json();
+        if (overviewResponse.ok && overviewData && Array.isArray(overviewData.pending)) {
+          setPendingUploads(overviewData.pending);
+          if (Array.isArray(overviewData.suggestions)) setSuggestions(overviewData.suggestions);
+        }
       } catch (loadError) {
         // keep the bell empty if the server cannot be reached
       }
     }
 
     loadAdminNotifications();
-  }, [adminKey, isAdminPage, bellOpen]);
+  }, [adminKey, isAdminPage]);
 
   // Done suggestions stay on the admin page so they can be deleted, but they don't count as notifications
   const openSuggestions = suggestions.filter((item) => item.status !== "done");

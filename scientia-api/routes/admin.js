@@ -20,17 +20,7 @@ router.get("/check", (req, res) => {
 
 router.get("/pending", async (req, res) => {
   try {
-    const result = await pool.query(
-      "SELECT materials.id, materials.title, materials.type, materials.exam_year, " +
-        "materials.file_size, materials.updated_at, courses.code, " +
-        "universities.short_name AS university, programmes.name AS programme_name, " +
-        "courses.year AS year_of_study " +
-        "FROM materials " +
-        "JOIN courses ON courses.id = materials.course_id " +
-        "JOIN programmes ON programmes.id = courses.programme_id " +
-        "JOIN universities ON universities.id = programmes.university_id " +
-        "WHERE materials.status = 'pending' ORDER BY materials.updated_at"
-    );
+    const result = await getPendingUploads();
     res.json(result.rows);
   } catch (error) {
     console.error(error.message);
@@ -101,9 +91,9 @@ router.get("/files/:id", async (req, res) => {
   }
 });
 
-router.get("/reports", (req, res) => {
+function readReports() {
   if (!fs.existsSync(reportsFile)) {
-    return res.json([]);
+    return [];
   }
   const lines = fs.readFileSync(reportsFile, "utf8").split("\n").filter((line) => line);
   const reports = [];
@@ -117,16 +107,51 @@ router.get("/reports", (req, res) => {
       continue;
     }
   }
-  res.json(reports.reverse());
+  return reports.reverse();
+}
+
+router.get("/reports", (req, res) => {
+  res.json(readReports());
+});
+
+function getPendingUploads() {
+  return pool.query(
+    "SELECT materials.id, materials.title, materials.type, materials.exam_year, " +
+      "materials.file_size, materials.updated_at, courses.code, " +
+      "universities.short_name AS university, programmes.name AS programme_name, " +
+      "courses.year AS year_of_study " +
+      "FROM materials " +
+      "JOIN courses ON courses.id = materials.course_id " +
+      "JOIN programmes ON programmes.id = courses.programme_id " +
+      "JOIN universities ON universities.id = programmes.university_id " +
+      "WHERE materials.status = 'pending' ORDER BY materials.updated_at"
+  );
+}
+
+function getSuggestions() {
+  // Show open suggestions first, then the ones marked done (so they can be deleted)
+  return pool.query("SELECT * FROM suggestions ORDER BY (status = 'done'), created_at DESC, id DESC");
+}
+
+// Everything the admin page and the admin bell need, in one request
+router.get("/overview", async (req, res) => {
+  try {
+    const [pending, suggestions] = await Promise.all([getPendingUploads(), getSuggestions()]);
+    res.json({
+      pending: pending.rows,
+      reports: readReports(),
+      suggestions: suggestions.rows,
+    });
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not load the admin page" });
+  }
 });
 
 
 router.get("/suggestions", async (req, res) => {
   try {
-    const result = await pool.query(
-      // Show open suggestions first, then the ones marked done (so they can be deleted)
-      "SELECT * FROM suggestions ORDER BY (status = 'done'), created_at DESC, id DESC"
-    );
+    const result = await getSuggestions();
     res.json(result.rows);
   } catch (error) {
     console.error(error.message);
