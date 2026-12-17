@@ -220,11 +220,22 @@ h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02
 .form { display: flex; flex-direction: column; gap: 14px; }
 .form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text2); }
 .form input, .form select {
-  height: 46px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface);
+  height: 46px; border-radius: 12px; border: 1px solid var(--border); background-color: var(--surface);
   padding: 0 14px; font-size: 15px; color: var(--text); outline: none;
+  width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
+}
+.form select {
+  appearance: none; -webkit-appearance: none; -moz-appearance: none;
+  padding-right: 40px; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237a7276' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 16px 16px;
+}
+[data-theme="dark"] .form select, [data-theme="twilight"] .form select, [data-theme="grey"] .form select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b5b8be' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
 }
 .form input:focus, .form select:focus { border-color: var(--accent); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.row2 > *, .row2 label { min-width: 0; }
 .notice { display: flex; align-items: center; gap: 8px; background: var(--accent-soft); color: var(--accent); border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 500; }
 .form .drop {
   border: 1px dashed var(--border); border-radius: 14px; background: var(--surface); padding: 22px;

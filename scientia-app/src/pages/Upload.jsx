@@ -29,12 +29,25 @@ function Upload() {
   const startProgramme = startCourse ? getCourseProgramme(startCourse) : null;
 
   const universities = getUniversities();
-  const [universityId, setUniversityId] = useState(
-    startProgramme ? String(startProgramme.university_id) : universities.length > 0 ? String(universities[0].id) : ""
-  );
-  const [schoolId, setSchoolId] = useState(startProgramme && startProgramme.school_id ? String(startProgramme.school_id) : "");
-  const [programmeId, setProgrammeId] = useState(startProgramme ? String(startProgramme.id) : "");
-  const [studyYear, setStudyYear] = useState(startProgramme ? String(startCourse.year) : "1");
+  const firstUniversity = universities.length > 0 ? String(universities[0].id) : "";
+  let startUniversity = searchParams.get("university") || firstUniversity;
+  if (startProgramme) startUniversity = String(startProgramme.university_id);
+
+  const firstSchool = getSchools(startUniversity)[0];
+  let startSchool = searchParams.get("school") || (firstSchool ? String(firstSchool.id) : "");
+  if (startProgramme && startProgramme.school_id) startSchool = String(startProgramme.school_id);
+
+  const firstProgramme = getProgrammesForSchool(startSchool)[0];
+  let startProgrammeId = searchParams.get("programme") || (firstProgramme ? String(firstProgramme.id) : "");
+  if (startProgramme) startProgrammeId = String(startProgramme.id);
+
+  let startYear = searchParams.get("year") || "1";
+  if (startCourse) startYear = String(startCourse.year);
+
+  const [universityId, setUniversityId] = useState(startUniversity);
+  const [schoolId, setSchoolId] = useState(startSchool);
+  const [programmeId, setProgrammeId] = useState(startProgrammeId);
+  const [studyYear, setStudyYear] = useState(startYear);
   const [courseCode, setCourseCode] = useState(startCourse ? startCourse.code : "");
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [type, setType] = useState("exam");
@@ -58,16 +71,23 @@ function Upload() {
     }
   }
 
+  function firstProgrammeId(id) {
+    const list = id ? getProgrammesForSchool(id) : [];
+    return list.length > 0 ? String(list[0].id) : "";
+  }
+
   function chooseUniversity(value) {
+    const nextSchools = getSchools(value);
+    const nextSchool = nextSchools.length > 0 ? String(nextSchools[0].id) : "";
     setUniversityId(value);
-    setSchoolId("");
-    setProgrammeId("");
+    setSchoolId(nextSchool);
+    setProgrammeId(firstProgrammeId(nextSchool));
     setStudyYear("1");
   }
 
   function chooseSchool(value) {
     setSchoolId(value);
-    setProgrammeId("");
+    setProgrammeId(firstProgrammeId(value));
     setStudyYear("1");
   }
 
@@ -186,9 +206,19 @@ function Upload() {
 
             <label>
               School
-              <select value={schoolId} onChange={(event) => chooseSchool(event.target.value)}>
-                <option value="">Choose school</option>
+              <select value={schoolId} onChange={(event) => chooseSchool(event.target.value)} disabled={schools.length === 0}>
+                {schools.length === 0 && <option value="">No schools</option>}
                 {schools.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Programme
+              <select value={programmeId} onChange={(event) => chooseProgramme(event.target.value)} disabled={programmes.length === 0}>
+                {programmes.length === 0 && <option value="">No programmes</option>}
+                {programmes.map((item) => (
                   <option key={item.id} value={item.id}>{item.name}</option>
                 ))}
               </select>
@@ -196,33 +226,22 @@ function Upload() {
 
             <div className="row2">
               <label>
-                Programme
-                <select value={programmeId} onChange={(event) => chooseProgramme(event.target.value)} disabled={!schoolId}>
-                  <option value="">{schoolId ? "Choose programme" : "Choose school first"}</option>
-                  {programmes.map((item) => (
-                    <option key={item.id} value={item.id}>{item.name}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
                 Year of study
                 <select value={studyYear} onChange={(event) => setStudyYear(event.target.value)} disabled={!programme}>
-                  {!programme && <option value="1">Choose programme first</option>}
                   {studyYears.map((number) => (
                     <option key={number} value={number}>{yearName(number)}</option>
                   ))}
                 </select>
               </label>
+              <label>
+                Course code
+                <input list="course-codes" value={courseCode} placeholder="e.g. MAT 1100"
+                  onChange={(event) => setCourseCode(event.target.value)} />
+                <datalist id="course-codes">
+                  {courses.map((course) => <option key={course.id} value={course.code}>{course.name}</option>)}
+                </datalist>
+              </label>
             </div>
-
-            <label>
-              Course code
-              <input list="course-codes" value={courseCode} placeholder="e.g. MAT 1100"
-                onChange={(event) => setCourseCode(event.target.value)} />
-              <datalist id="course-codes">
-                {courses.map((course) => <option key={course.id} value={course.code}>{course.name}</option>)}
-              </datalist>
-            </label>
 
             <div className="row2">
               <label>
