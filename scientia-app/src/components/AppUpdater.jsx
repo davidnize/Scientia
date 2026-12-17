@@ -57,7 +57,7 @@ function AppUpdater() {
         {update.notes && <p className="update-notes">{update.notes}</p>}
         <div className="update-actions">
           <button className="update-later" onClick={later}>Later</button>
-          <a className="update-now" href={update.url} target="_blank" rel="noreferrer" onClick={() => setUpdate(null)}>
+          <a className="update-now" href={update.url} onClick={() => setUpdate(null)}>
             Update now
           </a>
         </div>
