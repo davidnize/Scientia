@@ -27,7 +27,8 @@ function Reader() {
 
   useEffect(() => {
     async function loadFile() {
-      const savedFile = await getFile(materialId);
+      // In admin mode always load the pending file from the server, not a file saved on the phone
+      const savedFile = adminMode ? null : await getFile(materialId);
       if (savedFile) {
         setFile(savedFile);
         return;
@@ -97,12 +98,19 @@ function Reader() {
           {file && (
             <Document file={file} onLoadSuccess={(pdf) => setPages(pdf.numPages)}
               onLoadError={() => setError("This PDF could not be opened.")} loading="Loading...">
-              <Page pageNumber={page} width={width} renderTextLayer={false} renderAnnotationLayer={false} />
+              {adminMode && pages > 0 ? (
+                // Admin preview: show every page so the whole PDF can be scrolled through
+                Array.from({ length: pages }, (item, index) => (
+                  <Page key={index} pageNumber={index + 1} width={width} renderTextLayer={false} renderAnnotationLayer={false} />
+                ))
+              ) : (
+                <Page pageNumber={page} width={width} renderTextLayer={false} renderAnnotationLayer={false} />
+              )}
             </Document>
           )}
         </div>
 
-        {pages > 0 && (
+        {pages > 0 && !adminMode && (
           <div className="pager">
             <button className="chip" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
             <span className="muted small">Page {page} of {pages}</span>

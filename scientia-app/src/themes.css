@@ -209,7 +209,7 @@ h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02
 .empty-ic { width: 52px; height: 52px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; margin-bottom: 4px; }
 
 .reader-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.reader { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; min-height: 300px; display: flex; justify-content: center; align-items: center; }
+.reader { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; min-height: 300px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
 .reader canvas { display: block; max-width: 100%; height: auto !important; }
 .pager { display: flex; justify-content: space-between; align-items: center; }
 

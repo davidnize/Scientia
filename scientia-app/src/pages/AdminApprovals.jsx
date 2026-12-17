@@ -110,23 +110,6 @@ function AdminApprovals() {
     return await response.blob();
   }
 
-  async function viewFile(id) {
-    // Open the tab right away so the browser does not block it while the file loads
-    const newTab = window.open("", "_blank");
-    try {
-      const blob = await getPendingFile(id);
-      const url = URL.createObjectURL(blob);
-      if (newTab) {
-        newTab.location.href = url;
-      } else {
-        window.location.href = url;
-      }
-    } catch (viewError) {
-      if (newTab) newTab.close();
-      setError("Could not open this file.");
-    }
-  }
-
   async function downloadFile(item) {
     try {
       const blob = await getPendingFile(item.id);
@@ -198,7 +181,7 @@ function AdminApprovals() {
               </div>
             </Link>
             <div className="approval-buttons">
-              <button className="ghost small-btn" onClick={() => viewFile(item.id)}>View</button>
+              <Link to={"/read/" + item.id + "?admin=1"} className="ghost small-btn">View</Link>
               <button className="ghost small-btn" onClick={() => downloadFile(item)}>Download</button>
               <button className="primary small-btn" onClick={() => decide(item.id, "approve")}>Approve</button>
               <button className="ghost small-btn" onClick={() => decide(item.id, "reject")}>Reject</button>
