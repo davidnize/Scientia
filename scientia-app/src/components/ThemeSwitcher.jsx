@@ -11,13 +11,13 @@ const themes = [
 ];
 
 export function loadSavedTheme() {
-  const saved = localStorage.getItem("scientia-theme") || "dark";
+  const saved = localStorage.getItem("scientia-theme") || "sakura";
   document.documentElement.dataset.theme = saved;
 }
 
 function ThemeSwitcher() {
   const [open, setOpen] = useState(false);
-  const [current, setCurrent] = useState(localStorage.getItem("scientia-theme") || "dark");
+  const [current, setCurrent] = useState(localStorage.getItem("scientia-theme") || "sakura");
 
   function pickTheme(id) {
     localStorage.setItem("scientia-theme", id);

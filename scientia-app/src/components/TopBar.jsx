@@ -1,7 +1,8 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { getNewMaterials, clearNewMaterials, getCourse } from "../db/localDb";
 import ThemeSwitcher from "./ThemeSwitcher";
+import { API_URL } from "../db/sync";
 
 const iconPaths = {
   book: "M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22.5zM20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2.5z",
@@ -38,9 +39,37 @@ function TopBar({ back, crumb, showUpload = true, right }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [bellOpen, setBellOpen] = useState(false);
-  const newMaterials = getNewMaterials();
   const holdTimer = useRef(null);
   const holdDone = useRef(false);
+  const newMaterials = getNewMaterials();
+  const isAdminPage = location.pathname === "/admin-approvals";
+  const adminKey = localStorage.getItem("scientia-admin-key") || "";
+  const [pendingUploads, setPendingUploads] = useState([]);
+  const [suggestions, setSuggestions] = useState([]);
+
+  // Admin notifications (pending uploads and suggestions) are only loaded on the admin page
+  useEffect(() => {
+    if (!adminKey || !isAdminPage) return;
+
+    async function loadAdminNotifications() {
+      const headers = { "x-admin-key": adminKey };
+      try {
+        const pendingResponse = await fetch(API_URL + "/admin/pending", { headers: headers });
+        const pendingData = await pendingResponse.json();
+        if (pendingResponse.ok && Array.isArray(pendingData)) setPendingUploads(pendingData);
+
+        const suggestionsResponse = await fetch(API_URL + "/admin/suggestions", { headers: headers });
+        const suggestionsData = await suggestionsResponse.json();
+        if (suggestionsResponse.ok && Array.isArray(suggestionsData)) setSuggestions(suggestionsData);
+      } catch (loadError) {
+        // keep the bell empty if the server cannot be reached
+      }
+    }
+
+    loadAdminNotifications();
+  }, [adminKey, isAdminPage, bellOpen]);
+
+  const notificationCount = pendingUploads.length + suggestions.length;
 
   function startHold() {
     holdDone.current = false;
@@ -64,7 +93,7 @@ function TopBar({ back, crumb, showUpload = true, right }) {
 
   function closeBell() {
     setBellOpen(false);
-    clearNewMaterials();
+    if (!isAdminPage) clearNewMaterials();
   }
 
   return (
@@ -88,35 +117,68 @@ function TopBar({ back, crumb, showUpload = true, right }) {
 
       <div className="bar-right">
         {right}
-        <Link to="/suggest" className={"icon-btn suggest-btn" + (location.pathname === "/suggest" ? " active" : "")}
-          aria-label="Suggest a change" data-tip="Suggest a change">
-          <Icon name="bulb" />
-        </Link>
+        {location.pathname !== "/admin-approvals" && (
+          <Link to="/suggest" className={"icon-btn suggest-btn" + (location.pathname === "/suggest" ? " active" : "")}
+            aria-label="Suggest a change" data-tip="Suggest a change">
+            <Icon name="bulb" />
+          </Link>
+        )}
         {showUpload && (
           <Link to="/upload" className="icon-btn" aria-label="Upload" data-tip="Upload">
             <Icon name="upload" />
           </Link>
         )}
-        <div className="bell-wrap" onMouseEnter={() => setBellOpen(true)} onMouseLeave={closeBell}>
-          <button className="icon-btn bell" data-tip="Notifications" onClick={() => (bellOpen ? closeBell() : setBellOpen(true))} aria-label="New papers">
-            <Icon name="bell" />
-            {newMaterials.length > 0 && <span className="nbadge">{newMaterials.length}</span>}
-          </button>
-          {bellOpen && (
-            <div className="popover bell-pop">
-              <div className="pop-title">New papers</div>
-              {newMaterials.length === 0 && <p className="muted small">Nothing new yet.</p>}
-              {newMaterials.map((material) => {
-                const course = getCourse(material.course_id);
-                return (
-                  <Link key={material.id} to={"/course/" + material.course_id} className="pop-row" onClick={closeBell}>
-                    <b>{course ? course.code : ""}</b> {material.title}
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        {!isAdminPage && (
+          <div className="bell-wrap" onMouseEnter={() => setBellOpen(true)} onMouseLeave={closeBell}>
+            <button className="icon-btn bell" data-tip="Notifications" onClick={() => (bellOpen ? closeBell() : setBellOpen(true))} aria-label="New papers">
+              <Icon name="bell" />
+              {newMaterials.length > 0 && <span className="nbadge">{newMaterials.length}</span>}
+            </button>
+            {bellOpen && (
+              <div className="popover bell-pop">
+                <div className="pop-title">New papers</div>
+                {newMaterials.length === 0 && <p className="muted small">Nothing new yet.</p>}
+                {newMaterials.map((material) => {
+                  const course = getCourse(material.course_id);
+                  return (
+                    <Link key={material.id} to={"/course/" + material.course_id} className="pop-row" onClick={closeBell}>
+                      <b>{course ? course.code : ""}</b> {material.title}
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+        {isAdminPage && adminKey && (
+          <div className="bell-wrap" onMouseEnter={() => setBellOpen(true)} onMouseLeave={closeBell}>
+            <button className="icon-btn bell" data-tip="Notifications" onClick={() => setBellOpen(!bellOpen)} aria-label="Admin notifications">
+              <Icon name="bell" />
+              {notificationCount > 0 && <span className="nbadge">{notificationCount}</span>}
+            </button>
+            {bellOpen && (
+              <div className="popover bell-pop admin-bell-pop">
+                <div className="pop-title">Pending uploads ({pendingUploads.length})</div>
+                {pendingUploads.length === 0 && <p className="muted small">No uploads waiting.</p>}
+                {pendingUploads.map((item) => (
+                  <div key={"upload-" + item.id} className="pop-row">
+                    <b>{item.code}</b>
+                    <span className="fm">{item.title}</span>
+                  </div>
+                ))}
+
+                <div className="pop-title">Suggestions ({suggestions.length})</div>
+                {suggestions.length === 0 && <p className="muted small">No suggestions.</p>}
+                {suggestions.map((item) => (
+                  <div key={"suggestion-" + item.id} className="pop-row">
+                    <b>{item.action} {item.about}{item.university ? " · " + item.university : ""}</b>
+                    <span className="fm">{item.details}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <ThemeSwitcher />
       </div>
     </header>

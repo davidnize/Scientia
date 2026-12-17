@@ -5,6 +5,19 @@ import { formatSize } from "../components/FileRow";
 import { yearName } from "../components/YearPicker";
 import { API_URL } from "../db/sync";
 
+// Reads the response body as JSON, or returns null if it is not JSON (for example a 404 page)
+async function readJson(response) {
+  try {
+    return await response.json();
+  } catch (parseError) {
+    return null;
+  }
+}
+
+function errorText(data, fallback) {
+  return data && data.error ? data.error : fallback;
+}
+
 function AdminApprovals() {
   const [adminKey, setAdminKey] = useState(localStorage.getItem("scientia-admin-key") || "");
   const [typedKey, setTypedKey] = useState("");
@@ -23,11 +36,32 @@ function AdminApprovals() {
         setError("Wrong admin key.");
         return;
       }
-      setPending(await response.json());
+      const pendingData = await readJson(response);
+      if (!response.ok || !Array.isArray(pendingData)) {
+        setPending([]);
+        setError(errorText(pendingData, "Could not load pending uploads."));
+        return;
+      }
+      setPending(pendingData);
+      setError("");
+
       const reportsResponse = await fetch(API_URL + "/admin/reports", { headers: headers });
-      setReports(await reportsResponse.json());
+      const reportsData = await readJson(reportsResponse);
+      if (reportsResponse.ok && Array.isArray(reportsData)) {
+        setReports(reportsData);
+      } else {
+        setReports([]);
+        setError(errorText(reportsData, "Could not load reports."));
+      }
+
       const suggestionsResponse = await fetch(API_URL + "/admin/suggestions", { headers: headers });
-      setSuggestions(await suggestionsResponse.json());
+      const suggestionsData = await readJson(suggestionsResponse);
+      if (suggestionsResponse.ok && Array.isArray(suggestionsData)) {
+        setSuggestions(suggestionsData);
+      } else {
+        setSuggestions([]);
+        setError(errorText(suggestionsData, "Could not load suggestions."));
+      }
     } catch (loadError) {
       setError("Could not reach the server.");
     }
@@ -44,22 +78,19 @@ function AdminApprovals() {
     setAdminKey(typedKey);
   }
 
-  function handleLogout() {
-    localStorage.removeItem("scientia-admin-key");
-    setAdminKey("");
-    setTypedKey("");
-    setError("");
-  }
-
   async function markSuggestionDone(id) {
-    const response = await fetch(API_URL + "/admin/suggestions/" + id + "/done", {
-      method: "POST",
-      headers: { "x-admin-key": adminKey },
-    });
-    if (response.ok) {
-      setSuggestions(suggestions.map((item) => (item.id === id ? { ...item, status: "done" } : item)));
-    } else {
-      setError("Could not mark this suggestion as done.");
+    try {
+      const response = await fetch(API_URL + "/admin/suggestions/" + id + "/done", {
+        method: "POST",
+        headers: { "x-admin-key": adminKey },
+      });
+      if (response.ok) {
+        setSuggestions(suggestions.map((item) => (item.id === id ? { ...item, status: "done" } : item)));
+      } else {
+        setError("Could not mark this suggestion as done.");
+      }
+    } catch (doneError) {
+      setError("Could not reach the server.");
     }
   }
 
@@ -94,12 +125,7 @@ function AdminApprovals() {
 
   return (
     <div className="page">
-      <TopBar back crumb="Admin" showUpload={false} right={
-          <>
-            <span className="only-you">Only you</span>
-            <button className="ghost small-btn" onClick={handleLogout}>Log out</button>
-          </>
-        } />
+      <TopBar back crumb="Admin" showUpload={false} />
 
       <div className="stack">
         <div>
