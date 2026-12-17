@@ -94,6 +94,22 @@ function AdminApprovals() {
     }
   }
 
+  async function deleteSuggestion(id) {
+    try {
+      const response = await fetch(API_URL + "/admin/suggestions/" + id, {
+        method: "DELETE",
+        headers: { "x-admin-key": adminKey },
+      });
+      if (response.ok) {
+        setSuggestions(suggestions.filter((item) => item.id !== id));
+      } else {
+        setError("Could not delete this suggestion.");
+      }
+    } catch (deleteError) {
+      setError("Could not reach the server.");
+    }
+  }
+
   async function decide(id, action) {
     const response = await fetch(API_URL + "/admin/materials/" + id + "/" + action, {
       method: "POST",
@@ -165,7 +181,7 @@ function AdminApprovals() {
         <div className="subh">Suggestions</div>
         {suggestions.length === 0 && <p className="muted small">No suggestions.</p>}
         {suggestions.map((item) => (
-          <div key={item.id} className="approval">
+          <div key={item.id} className={"approval" + (item.status === "done" ? " muted" : "")}>
             <div>
               <div>
                 <span className="tag">{item.about}</span>
@@ -180,6 +196,9 @@ function AdminApprovals() {
             </div>
             {item.status !== "done" && (
               <button className="ghost small-btn" onClick={() => markSuggestionDone(item.id)}>Mark done</button>
+            )}
+            {item.status === "done" && (
+              <button className="ghost small-btn" onClick={() => deleteSuggestion(item.id)}>Delete</button>
             )}
           </div>
         ))}

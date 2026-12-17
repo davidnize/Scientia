@@ -5,6 +5,7 @@ import { formatSize } from "../components/FileRow";
 import { yearName } from "../components/YearPicker";
 import {
   getUniversities, getSchools, getProgrammesForSchool, getProgramme, getCourse, getCourseProgramme, getCourses,
+  getOtherProgrammesWithCourse,
 } from "../db/localDb";
 import { API_URL } from "../db/sync";
 
@@ -50,6 +51,9 @@ function Upload() {
   const programmes = schoolId ? getProgrammesForSchool(schoolId) : [];
   const programme = programmeId ? getProgramme(programmeId) : null;
   const courses = programme ? getCourses(programmeId, studyYear) : [];
+  const otherProgrammes = universityId && courseCode.trim() !== ""
+    ? getOtherProgrammesWithCourse(universityId, courseCode, programmeId)
+    : [];
 
   const studyYears = [];
   if (programme) {
@@ -223,6 +227,12 @@ function Upload() {
                 {courses.map((course) => <option key={course.id} value={course.code}>{course.name}</option>)}
               </datalist>
             </label>
+
+            {otherProgrammes.length > 0 && (
+              <div className="notice">
+                <Icon name="check" size={16} /> Also shared with: {otherProgrammes.join(", ")}
+              </div>
+            )}
 
             <div className="row2">
               <label>

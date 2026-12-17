@@ -69,7 +69,9 @@ function TopBar({ back, crumb, showUpload = true, right }) {
     loadAdminNotifications();
   }, [adminKey, isAdminPage, bellOpen]);
 
-  const notificationCount = pendingUploads.length + suggestions.length;
+  // Done suggestions stay on the admin page so they can be deleted, but they don't count as notifications
+  const openSuggestions = suggestions.filter((item) => item.status !== "done");
+  const notificationCount = pendingUploads.length + openSuggestions.length;
 
   function startHold() {
     holdDone.current = false;
@@ -167,9 +169,9 @@ function TopBar({ back, crumb, showUpload = true, right }) {
                   </div>
                 ))}
 
-                <div className="pop-title">Suggestions ({suggestions.length})</div>
-                {suggestions.length === 0 && <p className="muted small">No suggestions.</p>}
-                {suggestions.map((item) => (
+                <div className="pop-title">Suggestions ({openSuggestions.length})</div>
+                {openSuggestions.length === 0 && <p className="muted small">No suggestions.</p>}
+                {openSuggestions.map((item) => (
                   <div key={"suggestion-" + item.id} className="pop-row">
                     <b>{item.action} {item.about}{item.university ? " · " + item.university : ""}</b>
                     <span className="fm">{item.details}</span>

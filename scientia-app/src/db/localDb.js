@@ -147,8 +147,39 @@ export function getCoursesForUniversity(universityId) {
   return catalog.courses.filter((course) => programmeIds.includes(course.programme_id));
 }
 
+function sameCourseCode(codeA, codeB) {
+  return codeA.toUpperCase().replace(/\s/g, "") === codeB.toUpperCase().replace(/\s/g, "");
+}
+
+// Papers uploaded for the same course code in any programme at the same university
 export function getMaterials(courseId) {
-  return catalog.materials.filter((material) => material.course_id === Number(courseId));
+  const course = getCourse(courseId);
+  const university = course ? getCourseUniversity(course) : null;
+  if (!course || !university) {
+    return catalog.materials.filter((material) => material.course_id === Number(courseId));
+  }
+
+  const sharedCourseIds = getCoursesForUniversity(university.id)
+    .filter((item) => sameCourseCode(item.code, course.code))
+    .map((item) => item.id);
+
+  return catalog.materials.filter((material) => sharedCourseIds.includes(material.course_id));
+}
+
+// Other programmes at the same university that also have this course code
+export function getOtherProgrammesWithCourse(universityId, courseCode, programmeId) {
+  if (!courseCode || courseCode.trim() === "") return [];
+
+  const names = [];
+  for (const course of getCoursesForUniversity(universityId)) {
+    if (!sameCourseCode(course.code, courseCode)) continue;
+    if (course.programme_id === Number(programmeId)) continue;
+    const programme = getProgramme(course.programme_id);
+    if (programme && !names.includes(programme.name)) {
+      names.push(programme.name);
+    }
+  }
+  return names;
 }
 
 export function getMaterial(id) {

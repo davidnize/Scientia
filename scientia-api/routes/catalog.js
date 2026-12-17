@@ -94,9 +94,18 @@ router.get("/courses/search", async (req, res) => {
 router.get("/courses/:id/materials", async (req, res) => {
   try {
     const result = await pool.query(
-      "SELECT id, title, type, exam_year, file_size, preview_url, course_id, updated_at " +
-        "FROM materials WHERE course_id = $1 AND status = 'approved' " +
-        "ORDER BY exam_year DESC NULLS LAST, id DESC",
+      // Also return papers uploaded for the same course code in other programmes at the same university
+      "SELECT materials.id, materials.title, materials.type, materials.exam_year, materials.file_size, " +
+        "materials.preview_url, materials.course_id, materials.updated_at " +
+        "FROM materials " +
+        "JOIN courses ON courses.id = materials.course_id " +
+        "JOIN programmes ON programmes.id = courses.programme_id " +
+        "JOIN courses AS wanted ON wanted.id = $1 " +
+        "JOIN programmes AS wanted_programme ON wanted_programme.id = wanted.programme_id " +
+        "WHERE materials.status = 'approved' " +
+        "AND programmes.university_id = wanted_programme.university_id " +
+        "AND UPPER(REPLACE(courses.code, ' ', '')) = UPPER(REPLACE(wanted.code, ' ', '')) " +
+        "ORDER BY materials.exam_year DESC NULLS LAST, materials.id DESC",
       [req.params.id]
     );
     res.json(result.rows);

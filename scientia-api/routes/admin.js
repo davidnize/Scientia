@@ -111,7 +111,8 @@ router.get("/reports", (req, res) => {
 router.get("/suggestions", async (req, res) => {
   try {
     const result = await pool.query(
-      "SELECT * FROM suggestions WHERE status <> 'done' ORDER BY created_at DESC, id DESC"
+      // Show open suggestions first, then the ones marked done (so they can be deleted)
+      "SELECT * FROM suggestions ORDER BY (status = 'done'), created_at DESC, id DESC"
     );
     res.json(result.rows);
   } catch (error) {
@@ -133,6 +134,22 @@ router.post("/suggestions/:id/done", async (req, res) => {
   } catch (error) {
     console.error(error.message);
     res.status(500).json({ error: "Could not mark suggestion as done" });
+  }
+});
+
+router.delete("/suggestions/:id", async (req, res) => {
+  try {
+    const result = await pool.query(
+      "DELETE FROM suggestions WHERE id = $1 AND status = 'done' RETURNING id",
+      [req.params.id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Done suggestion not found" });
+    }
+    res.json({ id: result.rows[0].id, deleted: true });
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ error: "Could not delete suggestion" });
   }
 });
 
