@@ -88,10 +88,12 @@ function TopBar({ back, crumb, showUpload = true, right }) {
 
       <div className="bar-right">
         {right}
-        <Link to="/suggest" className={"icon-btn suggest-btn" + (location.pathname === "/suggest" ? " active" : "")}
-          aria-label="Suggest a change" data-tip="Suggest a change">
-          <Icon name="bulb" />
-        </Link>
+        {location.pathname !== "/admin-approvals" && (
+          <Link to="/suggest" className={"icon-btn suggest-btn" + (location.pathname === "/suggest" ? " active" : "")}
+            aria-label="Suggest a change" data-tip="Suggest a change">
+            <Icon name="bulb" />
+          </Link>
+        )}
         {showUpload && (
           <Link to="/upload" className="icon-btn" aria-label="Upload" data-tip="Upload">
             <Icon name="upload" />
