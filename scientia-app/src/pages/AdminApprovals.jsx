@@ -5,6 +5,19 @@ import { formatSize } from "../components/FileRow";
 import { yearName } from "../components/YearPicker";
 import { API_URL } from "../db/sync";
 
+// Reads the response body as JSON, or returns null if it is not JSON (for example a 404 page)
+async function readJson(response) {
+  try {
+    return await response.json();
+  } catch (parseError) {
+    return null;
+  }
+}
+
+function errorText(data, fallback) {
+  return data && data.error ? data.error : fallback;
+}
+
 function AdminApprovals() {
   const [adminKey, setAdminKey] = useState(localStorage.getItem("scientia-admin-key") || "");
   const [typedKey, setTypedKey] = useState("");
@@ -23,11 +36,34 @@ function AdminApprovals() {
         setError("Wrong admin key.");
         return;
       }
-      setPending(await response.json());
+      const pendingData = await readJson(response);
+      if (!response.ok || !Array.isArray(pendingData)) {
+        setPending([]);
+        setError(errorText(pendingData, "Could not load pending uploads."));
+        return;
+      }
+      setPending(pendingData);
+      setError("");
+
       const reportsResponse = await fetch(API_URL + "/admin/reports", { headers: headers });
-      setReports(await reportsResponse.json());
+      const reportsData = await readJson(reportsResponse);
+      if (reportsResponse.ok && Array.isArray(reportsData)) {
+        setReports(reportsData);
+      } else {
+        setReports([]);
+        setError(errorText(reportsData, "Could not load reports."));
+      }
+
       const suggestionsResponse = await fetch(API_URL + "/admin/suggestions", { headers: headers });
-      setSuggestions(await suggestionsResponse.json());
+      const suggestionsData = await readJson(suggestionsResponse);
+      if (suggestionsResponse.ok && Array.isArray(suggestionsData)) {
+        setSuggestions(suggestionsData);
+      } else {
+        setSuggestions([]);
+        if (suggestionsResponse.status !== 404) {
+          setError(errorText(suggestionsData, "Could not load suggestions."));
+        }
+      }
     } catch (loadError) {
       setError("Could not reach the server.");
     }
