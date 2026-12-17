@@ -68,13 +68,6 @@ function AdminApprovals() {
     setAdminKey(typedKey);
   }
 
-  function handleLogout() {
-    localStorage.removeItem("scientia-admin-key");
-    setAdminKey("");
-    setTypedKey("");
-    setError("");
-  }
-
   async function decide(id, action) {
     const response = await fetch(API_URL + "/admin/materials/" + id + "/" + action, {
       method: "POST",
@@ -112,9 +105,6 @@ function AdminApprovals() {
         <div>
           <h1>Pending approvals</h1>
           <div className="sub">{pending.length} files waiting for your review</div>
-          <div className="admin-actions">
-            <button className="ghost small-btn" onClick={handleLogout}>Log out</button>
-          </div>
         </div>
         {error && <p className="muted small">{error}</p>}
 
