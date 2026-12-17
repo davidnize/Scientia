@@ -115,7 +115,8 @@ export async function deleteDriveFile(fileId) {
     }
   );
 
-  if (!response.ok) {
+  // If the file is already gone from Drive, that is fine
+  if (!response.ok && response.status !== 404) {
     throw new Error("Could not delete file from Google Drive (status " + response.status + ")");
   }
 }

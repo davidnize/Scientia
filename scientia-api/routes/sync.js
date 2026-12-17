@@ -25,6 +25,15 @@ router.get("/", async (req, res) => {
       [since]
     );
 
+    // Materials the admin deleted are gone from the table, so their ids are kept in deleted_materials
+    let deletedIds = [];
+    try {
+      const deleted = await pool.query("SELECT id FROM deleted_materials WHERE deleted_at > $1", [since]);
+      deletedIds = deleted.rows.map((row) => row.id);
+    } catch (deletedError) {
+      // The table only exists after the admin has deleted a material
+    }
+
     res.json({
       syncedAt: timeResult.rows[0].now,
       universities: universities.rows,
@@ -32,7 +41,7 @@ router.get("/", async (req, res) => {
       programmes: programmes.rows,
       courses: courses.rows,
       materials: materials.rows,
-      removed: removed.rows.map((row) => row.id),
+      removed: removed.rows.map((row) => row.id).concat(deletedIds),
     });
   } catch (error) {
     console.error(error.message);

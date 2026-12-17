@@ -183,6 +183,13 @@ export function searchCourses(text) {
   return results.slice(0, 8);
 }
 
+// Removes a material the admin deleted, so it disappears from courses right away on this device
+export async function removeLocalMaterial(id) {
+  catalog.materials = catalog.materials.filter((material) => material.id !== Number(id));
+  catalog.newMaterialIds = catalog.newMaterialIds.filter((materialId) => materialId !== Number(id));
+  await saveLocalDb();
+}
+
 export function getNewMaterials() {
   return catalog.newMaterialIds.map((id) => getMaterial(id)).filter((material) => material);
 }
