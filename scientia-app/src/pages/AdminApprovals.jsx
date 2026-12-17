@@ -18,23 +18,35 @@ function errorText(data, fallback) {
   return data && data.error ? data.error : fallback;
 }
 
+// Remembers the last loaded admin data, so coming back from View shows it right away
+let cachedOverview = null;
+let cachedAdminKey = "";
+
 function AdminApprovals() {
   const [adminKey, setAdminKey] = useState(localStorage.getItem("scientia-admin-key") || "");
   const [typedKey, setTypedKey] = useState("");
-  const [pending, setPending] = useState([]);
-  const [reports, setReports] = useState([]);
-  const [suggestions, setSuggestions] = useState([]);
+  const savedOverview = cachedOverview && cachedAdminKey === adminKey ? cachedOverview : null;
+  const [pending, setPending] = useState(savedOverview ? savedOverview.pending : []);
+  const [reports, setReports] = useState(savedOverview ? savedOverview.reports : []);
+  const [suggestions, setSuggestions] = useState(savedOverview ? savedOverview.suggestions : []);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!savedOverview);
+
+  // Keeps the remembered admin data the same as what is shown on the page
+  function updateCache(changes) {
+    if (cachedOverview && cachedAdminKey === adminKey) {
+      cachedOverview = { ...cachedOverview, ...changes };
+    }
+  }
 
   // Loads pending uploads, reports and suggestions together in one request
   async function loadPending(key) {
-    setLoading(true);
     try {
       const headers = { "x-admin-key": key };
       const response = await fetch(API_URL + "/admin/overview", { headers: headers });
       if (response.status === 401) {
         localStorage.removeItem("scientia-admin-key");
+        cachedOverview = null;
         setAdminKey("");
         setError("Wrong admin key.");
         return;
@@ -50,6 +62,12 @@ function AdminApprovals() {
       setPending(data.pending);
       setReports(Array.isArray(data.reports) ? data.reports : []);
       setSuggestions(Array.isArray(data.suggestions) ? data.suggestions : []);
+      cachedOverview = {
+        pending: data.pending,
+        reports: Array.isArray(data.reports) ? data.reports : [],
+        suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
+      };
+      cachedAdminKey = key;
       setError("");
     } catch (loadError) {
       setError("Could not reach the server.");
@@ -76,7 +94,9 @@ function AdminApprovals() {
         headers: { "x-admin-key": adminKey },
       });
       if (response.ok) {
-        setSuggestions(suggestions.map((item) => (item.id === id ? { ...item, status: "done" } : item)));
+        const updated = suggestions.map((item) => (item.id === id ? { ...item, status: "done" } : item));
+        setSuggestions(updated);
+        updateCache({ suggestions: updated });
       } else {
         setError("Could not mark this suggestion as done.");
       }
@@ -92,7 +112,9 @@ function AdminApprovals() {
         headers: { "x-admin-key": adminKey },
       });
       if (response.ok) {
-        setSuggestions(suggestions.filter((item) => item.id !== id));
+        const updated = suggestions.filter((item) => item.id !== id);
+        setSuggestions(updated);
+        updateCache({ suggestions: updated });
       } else {
         setError("Could not delete this suggestion.");
       }
@@ -132,7 +154,9 @@ function AdminApprovals() {
       headers: { "x-admin-key": adminKey },
     });
     if (response.ok) {
-      setPending(pending.filter((item) => item.id !== id));
+      const updated = pending.filter((item) => item.id !== id);
+      setPending(updated);
+      updateCache({ pending: updated });
     } else {
       setError("Could not " + action + " this file.");
     }

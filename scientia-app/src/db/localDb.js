@@ -166,22 +166,6 @@ export function getMaterials(courseId) {
   return catalog.materials.filter((material) => sharedCourseIds.includes(material.course_id));
 }
 
-// Other programmes at the same university that also have this course code
-export function getOtherProgrammesWithCourse(universityId, courseCode, programmeId) {
-  if (!courseCode || courseCode.trim() === "") return [];
-
-  const names = [];
-  for (const course of getCoursesForUniversity(universityId)) {
-    if (!sameCourseCode(course.code, courseCode)) continue;
-    if (course.programme_id === Number(programmeId)) continue;
-    const programme = getProgramme(course.programme_id);
-    if (programme && !names.includes(programme.name)) {
-      names.push(programme.name);
-    }
-  }
-  return names;
-}
-
 export function getMaterial(id) {
   return catalog.materials.find((material) => material.id === Number(id));
 }

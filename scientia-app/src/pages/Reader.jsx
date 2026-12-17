@@ -47,6 +47,10 @@ function Reader() {
         } else {
           response = await fetch(API_URL + "/files/" + materialId);
         }
+        if (response.status === 404 && adminMode) {
+          setError("File not found on the server. It may have been uploaded before cloud storage was set up.");
+          return;
+        }
         if (!response.ok) throw new Error("Not found");
         setFile(await response.blob());
       } catch (loadError) {
