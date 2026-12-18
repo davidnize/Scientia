@@ -2,7 +2,7 @@ import express from "express";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
-import pool from "../db.js";
+import pool, { ensureFileExtColumn, fileTypes, getMaterialExt } from "../db.js";
 import { sendDriveFile } from "../gdrive.js";
 
 const router = express.Router();
@@ -93,12 +93,26 @@ router.get("/courses/search", async (req, res) => {
 
 router.get("/courses/:id/materials", async (req, res) => {
   try {
+    await ensureFileExtColumn();
     const result = await pool.query(
-      "SELECT id, title, type, exam_year, file_size, preview_url, course_id, updated_at " +
-        "FROM materials WHERE course_id = $1 AND status = 'approved' " +
-        "ORDER BY exam_year DESC NULLS LAST, id DESC",
+      // Also return papers uploaded for the same course code in other programmes at the same university
+      "SELECT materials.id, materials.title, materials.type, materials.exam_year, materials.file_size, " +
+        "materials.preview_url, materials.course_id, materials.updated_at, materials.file_ext " +
+        "FROM materials " +
+        "JOIN courses ON courses.id = materials.course_id " +
+        "JOIN programmes ON programmes.id = courses.programme_id " +
+        "JOIN courses AS wanted ON wanted.id = $1 " +
+        "JOIN programmes AS wanted_programme ON wanted_programme.id = wanted.programme_id " +
+        "WHERE materials.status = 'approved' " +
+        "AND programmes.university_id = wanted_programme.university_id " +
+        "AND UPPER(REPLACE(courses.code, ' ', '')) = UPPER(REPLACE(wanted.code, ' ', '')) " +
+        "ORDER BY materials.exam_year DESC NULLS LAST, materials.id DESC",
       [req.params.id]
     );
+    // Older materials without a saved file type count as PDF
+    for (const row of result.rows) {
+      row.file_ext = row.file_ext || "pdf";
+    }
     res.json(result.rows);
   } catch (error) {
     console.error(error.message);
@@ -108,8 +122,9 @@ router.get("/courses/:id/materials", async (req, res) => {
 
 router.get("/files/:id", async (req, res) => {
   try {
+    await ensureFileExtColumn();
     const result = await pool.query(
-      "SELECT file_url FROM materials WHERE id = $1 AND status = 'approved'",
+      "SELECT file_url, file_ext, title FROM materials WHERE id = $1 AND status = 'approved'",
       [req.params.id]
     );
 
@@ -121,7 +136,8 @@ router.get("/files/:id", async (req, res) => {
 
     if (fileUrl.startsWith("gdrive:")) {
       const driveFileId = fileUrl.slice("gdrive:".length);
-      return await sendDriveFile(driveFileId, res);
+      const ext = getMaterialExt(result.rows[0]);
+      return await sendDriveFile(driveFileId, res, fileTypes[ext], "material-" + req.params.id + "." + ext);
     }
 
     if (fileUrl.startsWith("http")) {
@@ -132,6 +148,10 @@ router.get("/files/:id", async (req, res) => {
     if (!fs.existsSync(filePath)) {
       return res.status(404).json({ error: "File not found" });
     }
+    // Send the real file type and extension (PDF, PPTX, DOCX, image...)
+    const ext = getMaterialExt(result.rows[0]);
+    res.setHeader("Content-Type", fileTypes[ext]);
+    res.setHeader("Content-Disposition", 'inline; filename="material-' + req.params.id + "." + ext + '"');
     res.sendFile(filePath);
   } catch (error) {
     console.error(error.message);

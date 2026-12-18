@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import TopBar, { Icon } from "../components/TopBar";
 import FileRow from "../components/FileRow";
 import { getCourse, getCourseUniversity, getCourseProgramme, getMaterials } from "../db/localDb";
+import { syncNow } from "../db/sync";
 
 const filters = [
   { id: "all", name: "All" },
@@ -17,6 +18,14 @@ function Course() {
   const { courseId } = useParams();
   const [type, setType] = useState("all");
   const [year, setYear] = useState("all");
+  const [syncTick, setSyncTick] = useState(0);
+
+  // Checks the server for newly approved (or deleted) papers when the course is opened
+  useEffect(() => {
+    syncNow().then((changed) => {
+      if (changed) setSyncTick((tick) => tick + 1);
+    });
+  }, [courseId]);
 
   const course = getCourse(courseId);
   if (!course) {

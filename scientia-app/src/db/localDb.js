@@ -147,8 +147,23 @@ export function getCoursesForUniversity(universityId) {
   return catalog.courses.filter((course) => programmeIds.includes(course.programme_id));
 }
 
+function sameCourseCode(codeA, codeB) {
+  return codeA.toUpperCase().replace(/\s/g, "") === codeB.toUpperCase().replace(/\s/g, "");
+}
+
+// Papers uploaded for the same course code in any programme at the same university
 export function getMaterials(courseId) {
-  return catalog.materials.filter((material) => material.course_id === Number(courseId));
+  const course = getCourse(courseId);
+  const university = course ? getCourseUniversity(course) : null;
+  if (!course || !university) {
+    return catalog.materials.filter((material) => material.course_id === Number(courseId));
+  }
+
+  const sharedCourseIds = getCoursesForUniversity(university.id)
+    .filter((item) => sameCourseCode(item.code, course.code))
+    .map((item) => item.id);
+
+  return catalog.materials.filter((material) => sharedCourseIds.includes(material.course_id));
 }
 
 export function getMaterial(id) {
@@ -166,6 +181,13 @@ export function searchCourses(text) {
   });
 
   return results.slice(0, 8);
+}
+
+// Removes a material the admin deleted, so it disappears from courses right away on this device
+export async function removeLocalMaterial(id) {
+  catalog.materials = catalog.materials.filter((material) => material.id !== Number(id));
+  catalog.newMaterialIds = catalog.newMaterialIds.filter((materialId) => materialId !== Number(id));
+  await saveLocalDb();
 }
 
 export function getNewMaterials() {

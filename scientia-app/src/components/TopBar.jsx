@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { getNewMaterials, clearNewMaterials, getCourse } from "../db/localDb";
+import { getNewMaterials, clearNewMaterials, getCourse, getMaterial, getSchool, getProgramme } from "../db/localDb";
 import ThemeSwitcher from "./ThemeSwitcher";
 import { API_URL } from "../db/sync";
 
@@ -35,6 +35,41 @@ export function Icon({ name, size = 22 }) {
   );
 }
 
+// Works out the Upload link for the page the user is on, so the Upload form
+// can pre-fill the university, school, programme and year they are looking at
+function getUploadLink(pathname) {
+  const uniMatch = pathname.match(/^\/uni\/([^/]+)/);
+  if (uniMatch) return "/upload?university=" + uniMatch[1];
+
+  const schoolMatch = pathname.match(/^\/school\/([^/]+)/);
+  if (schoolMatch) {
+    const school = getSchool(schoolMatch[1]);
+    if (school) return "/upload?university=" + school.university_id + "&school=" + school.id;
+  }
+
+  const programmeMatch = pathname.match(/^\/programme\/([^/]+)(?:\/y\/([^/]+))?/);
+  if (programmeMatch) {
+    const programme = getProgramme(programmeMatch[1]);
+    if (programme) {
+      let link = "/upload?university=" + programme.university_id + "&school=" + programme.school_id + "&programme=" + programme.id;
+      if (programmeMatch[2]) link += "&year=" + programmeMatch[2];
+      return link;
+    }
+  }
+
+  const courseMatch = pathname.match(/^\/course\/([^/]+)/);
+  if (courseMatch) return "/upload?course=" + courseMatch[1];
+
+  const readMatch = pathname.match(/^\/read\/([^/]+)/);
+  if (readMatch) {
+    const material = getMaterial(readMatch[1]);
+    if (material) return "/upload?course=" + material.course_id;
+  }
+
+  // Home and other pages open the Upload form with nothing pre-filled
+  return "/upload";
+}
+
 function TopBar({ back, crumb, showUpload = true, right }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -54,22 +89,24 @@ function TopBar({ back, crumb, showUpload = true, right }) {
     async function loadAdminNotifications() {
       const headers = { "x-admin-key": adminKey };
       try {
-        const pendingResponse = await fetch(API_URL + "/admin/pending", { headers: headers });
-        const pendingData = await pendingResponse.json();
-        if (pendingResponse.ok && Array.isArray(pendingData)) setPendingUploads(pendingData);
-
-        const suggestionsResponse = await fetch(API_URL + "/admin/suggestions", { headers: headers });
-        const suggestionsData = await suggestionsResponse.json();
-        if (suggestionsResponse.ok && Array.isArray(suggestionsData)) setSuggestions(suggestionsData);
+        // One request gets both the pending uploads and the suggestions
+        const overviewResponse = await fetch(API_URL + "/admin/overview", { headers: headers });
+        const overviewData = await overviewResponse.json();
+        if (overviewResponse.ok && overviewData && Array.isArray(overviewData.pending)) {
+          setPendingUploads(overviewData.pending);
+          if (Array.isArray(overviewData.suggestions)) setSuggestions(overviewData.suggestions);
+        }
       } catch (loadError) {
         // keep the bell empty if the server cannot be reached
       }
     }
 
     loadAdminNotifications();
-  }, [adminKey, isAdminPage, bellOpen]);
+  }, [adminKey, isAdminPage]);
 
-  const notificationCount = pendingUploads.length + suggestions.length;
+  // Done suggestions stay on the admin page so they can be deleted, but they don't count as notifications
+  const openSuggestions = suggestions.filter((item) => item.status !== "done");
+  const notificationCount = pendingUploads.length + openSuggestions.length;
 
   function startHold() {
     holdDone.current = false;
@@ -124,7 +161,7 @@ function TopBar({ back, crumb, showUpload = true, right }) {
           </Link>
         )}
         {showUpload && (
-          <Link to="/upload" className="icon-btn" aria-label="Upload" data-tip="Upload">
+          <Link to={getUploadLink(location.pathname)} className="icon-btn" aria-label="Upload" data-tip="Upload">
             <Icon name="upload" />
           </Link>
         )}
@@ -167,9 +204,9 @@ function TopBar({ back, crumb, showUpload = true, right }) {
                   </div>
                 ))}
 
-                <div className="pop-title">Suggestions ({suggestions.length})</div>
-                {suggestions.length === 0 && <p className="muted small">No suggestions.</p>}
-                {suggestions.map((item) => (
+                <div className="pop-title">Suggestions ({openSuggestions.length})</div>
+                {openSuggestions.length === 0 && <p className="muted small">No suggestions.</p>}
+                {openSuggestions.map((item) => (
                   <div key={"suggestion-" + item.id} className="pop-row">
                     <b>{item.action} {item.about}{item.university ? " · " + item.university : ""}</b>
                     <span className="fm">{item.details}</span>

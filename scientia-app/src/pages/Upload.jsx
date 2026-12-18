@@ -4,7 +4,7 @@ import TopBar, { Icon } from "../components/TopBar";
 import { formatSize } from "../components/FileRow";
 import { yearName } from "../components/YearPicker";
 import {
-  getUniversities, getSchools, getProgrammesForSchool, getProgramme, getCourse, getCourseProgramme, getCourses,
+  getUniversities, getUniversity, getSchools, getSchool, getProgrammesForSchool, getProgramme, getCourse, getCourseProgramme, getCourses,
 } from "../db/localDb";
 import { API_URL } from "../db/sync";
 
@@ -19,6 +19,14 @@ function addMyUpload(id) {
   localStorage.setItem("scientia-my-uploads", JSON.stringify(ids));
 }
 
+// Files the upload accepts: PDFs, slides, Word, Excel, OpenDocument, text and photos
+const allowedExtensions = ["pdf", "ppt", "pptx", "doc", "docx", "xls", "xlsx", "odp", "odt", "ods", "txt", "jpg", "jpeg", "png", "webp"];
+const maxFileSize = 20 * 1024 * 1024;
+
+function fileExtension(name) {
+  return name.includes(".") ? name.split(".").pop().toLowerCase() : "";
+}
+
 const statusNames = { pending: "Pending review", approved: "Approved", rejected: "Rejected" };
 
 function Upload() {
@@ -29,12 +37,39 @@ function Upload() {
   const startProgramme = startCourse ? getCourseProgramme(startCourse) : null;
 
   const universities = getUniversities();
-  const [universityId, setUniversityId] = useState(
-    startProgramme ? String(startProgramme.university_id) : universities.length > 0 ? String(universities[0].id) : ""
-  );
-  const [schoolId, setSchoolId] = useState(startProgramme && startProgramme.school_id ? String(startProgramme.school_id) : "");
-  const [programmeId, setProgrammeId] = useState(startProgramme ? String(startProgramme.id) : "");
-  const [studyYear, setStudyYear] = useState(startProgramme ? String(startCourse.year) : "1");
+  // Only pre-fill the levels the user was looking at; anything else starts empty
+  const paramUniversity = getUniversity(searchParams.get("university"));
+  const paramSchool = getSchool(searchParams.get("school"));
+  const paramProgramme = getProgramme(searchParams.get("programme"));
+
+  let startUniversity = "";
+  let startSchool = "";
+  let startProgrammeId = "";
+  let startYear = "";
+
+  if (paramUniversity) startUniversity = String(paramUniversity.id);
+  if (paramSchool) {
+    startUniversity = String(paramSchool.university_id);
+    startSchool = String(paramSchool.id);
+  }
+  if (paramProgramme) {
+    startUniversity = String(paramProgramme.university_id);
+    startSchool = String(paramProgramme.school_id);
+    startProgrammeId = String(paramProgramme.id);
+    const paramYear = Number(searchParams.get("year"));
+    if (paramYear >= 1 && paramYear <= paramProgramme.years) startYear = String(paramYear);
+  }
+  if (startProgramme) {
+    startUniversity = String(startProgramme.university_id);
+    startSchool = String(startProgramme.school_id);
+    startProgrammeId = String(startProgramme.id);
+    startYear = String(startCourse.year);
+  }
+
+  const [universityId, setUniversityId] = useState(startUniversity);
+  const [schoolId, setSchoolId] = useState(startSchool);
+  const [programmeId, setProgrammeId] = useState(startProgrammeId);
+  const [studyYear, setStudyYear] = useState(startYear);
   const [courseCode, setCourseCode] = useState(startCourse ? startCourse.code : "");
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [type, setType] = useState("exam");
@@ -58,30 +93,42 @@ function Upload() {
     }
   }
 
+  // When a parent is changed, the levels below it start empty again so the user picks them
   function chooseUniversity(value) {
     setUniversityId(value);
     setSchoolId("");
     setProgrammeId("");
-    setStudyYear("1");
+    setStudyYear("");
   }
 
   function chooseSchool(value) {
     setSchoolId(value);
     setProgrammeId("");
-    setStudyYear("1");
+    setStudyYear("");
   }
 
   function chooseProgramme(value) {
     setProgrammeId(value);
-    setStudyYear("1");
+    setStudyYear("");
   }
 
   async function loadMyUploads() {
     const ids = getMyUploadIds();
-    if (ids.length === 0 || !navigator.onLine) return;
+    if (ids.length === 0) {
+      // nothing saved on this device, so clear any old cached list
+      setMyUploads([]);
+      localStorage.removeItem("scientia-my-uploads-cache");
+      return;
+    }
+    if (!navigator.onLine) return;
     try {
       const response = await fetch(API_URL + "/uploads/status?ids=" + ids.join(","));
       const data = await response.json();
+      if (!response.ok || !Array.isArray(data)) return;
+      // Forget saved ids the server no longer has (for example uploads deleted by the admin)
+      const liveIds = data.map((item) => item.id);
+      const keptIds = ids.filter((id) => liveIds.includes(Number(id)));
+      localStorage.setItem("scientia-my-uploads", JSON.stringify(keptIds));
       setMyUploads(data);
       localStorage.setItem("scientia-my-uploads-cache", JSON.stringify(data));
     } catch (error) {
@@ -95,9 +142,9 @@ function Upload() {
 
   function chooseFiles(event) {
     const chosen = Array.from(event.target.files);
-    const good = chosen.filter((file) => file.type === "application/pdf" && file.size <= 10 * 1024 * 1024);
+    const good = chosen.filter((file) => allowedExtensions.includes(fileExtension(file.name)) && file.size <= maxFileSize);
     if (good.length < chosen.length) {
-      setMessage("Only PDF files up to 10 MB can be uploaded.");
+      setMessage("Only PDF, slides, Word, Excel, text and image files up to 20 MB can be uploaded.");
     } else {
       setMessage("");
     }
@@ -114,8 +161,8 @@ function Upload() {
       setMessage("You're offline. Connect to the internet to upload.");
       return;
     }
-    if (files.length === 0 || schoolId === "" || programmeId === "" || courseCode === "") {
-      setMessage("Choose a school, programme, year of study, course code and at least one PDF.");
+    if (universityId === "" || schoolId === "" || programmeId === "" || studyYear === "" || courseCode.trim() === "" || files.length === 0) {
+      setMessage("Choose a university, school, programme, year of study, course code and at least one file.");
       return;
     }
 
@@ -167,7 +214,7 @@ function Upload() {
         <div className="tabs">
           <button className={tab === "upload" ? "active" : ""} onClick={() => setTab("upload")}>Upload</button>
           <button className={tab === "mine" ? "active" : ""} onClick={() => setTab("mine")}>
-            My uploads <span className="count">{getMyUploadIds().length}</span>
+            My uploads {myUploads.length > 0 && <span className="count">{myUploads.length}</span>}
           </button>
         </div>
 
@@ -178,6 +225,7 @@ function Upload() {
             <label>
               University
               <select value={universityId} onChange={(event) => chooseUniversity(event.target.value)}>
+                <option value="">Select university</option>
                 {universities.map((university) => (
                   <option key={university.id} value={university.id}>{university.short_name}</option>
                 ))}
@@ -187,8 +235,18 @@ function Upload() {
             <label>
               School
               <select value={schoolId} onChange={(event) => chooseSchool(event.target.value)}>
-                <option value="">Choose school</option>
+                <option value="">{universityId === "" ? "Select university first" : "Select school"}</option>
                 {schools.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Programme
+              <select value={programmeId} onChange={(event) => chooseProgramme(event.target.value)}>
+                <option value="">{schoolId === "" ? "Select school first" : "Select programme"}</option>
+                {programmes.map((item) => (
                   <option key={item.id} value={item.id}>{item.name}</option>
                 ))}
               </select>
@@ -196,33 +254,23 @@ function Upload() {
 
             <div className="row2">
               <label>
-                Programme
-                <select value={programmeId} onChange={(event) => chooseProgramme(event.target.value)} disabled={!schoolId}>
-                  <option value="">{schoolId ? "Choose programme" : "Choose school first"}</option>
-                  {programmes.map((item) => (
-                    <option key={item.id} value={item.id}>{item.name}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
                 Year of study
-                <select value={studyYear} onChange={(event) => setStudyYear(event.target.value)} disabled={!programme}>
-                  {!programme && <option value="1">Choose programme first</option>}
+                <select value={studyYear} onChange={(event) => setStudyYear(event.target.value)}>
+                  <option value="">{programme ? "Select year" : "Select programme first"}</option>
                   {studyYears.map((number) => (
                     <option key={number} value={number}>{yearName(number)}</option>
                   ))}
                 </select>
               </label>
+              <label>
+                Course code
+                <input list="course-codes" value={courseCode} placeholder="e.g. MAT 1100"
+                  onChange={(event) => setCourseCode(event.target.value)} />
+                <datalist id="course-codes">
+                  {courses.map((course) => <option key={course.id} value={course.code}>{course.name}</option>)}
+                </datalist>
+              </label>
             </div>
-
-            <label>
-              Course code
-              <input list="course-codes" value={courseCode} placeholder="e.g. MAT 1100"
-                onChange={(event) => setCourseCode(event.target.value)} />
-              <datalist id="course-codes">
-                {courses.map((course) => <option key={course.id} value={course.code}>{course.name}</option>)}
-              </datalist>
-            </label>
 
             <div className="row2">
               <label>
@@ -244,15 +292,15 @@ function Upload() {
             <label className="drop">
               <Icon name="upload" />
               <b>Choose files</b>
-              <span className="muted small">PDF, up to 10 MB each · you can pick several</span>
-              <input type="file" accept="application/pdf" multiple onChange={chooseFiles} hidden />
+              <span className="muted small">PDF, PPTX, DOCX, images and more · up to 20 MB each · you can pick several</span>
+              <input type="file" accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.odp,.odt,.ods,.txt,.jpg,.jpeg,.png,.webp" multiple onChange={chooseFiles} hidden />
             </label>
 
             {files.map((file, index) => (
               <div key={index} className="picked">
                 <div>
                   <div className="fn small">{file.name}</div>
-                  <div className="fm">PDF · {formatSize(file.size)}</div>
+                  <div className="fm">{fileExtension(file.name).toUpperCase()} · {formatSize(file.size)}</div>
                 </div>
                 <button type="button" className="icon-btn" onClick={() => removeFile(index)} aria-label="Remove">
                   <Icon name="close" size={16} />

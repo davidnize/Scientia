@@ -209,7 +209,7 @@ h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02
 .empty-ic { width: 52px; height: 52px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; margin-bottom: 4px; }
 
 .reader-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.reader { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; min-height: 300px; display: flex; justify-content: center; align-items: center; }
+.reader { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; min-height: 300px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
 .reader canvas { display: block; max-width: 100%; height: auto !important; }
 .pager { display: flex; justify-content: space-between; align-items: center; }
 
@@ -220,11 +220,22 @@ h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02
 .form { display: flex; flex-direction: column; gap: 14px; }
 .form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text2); }
 .form input, .form select {
-  height: 46px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface);
+  height: 46px; border-radius: 12px; border: 1px solid var(--border); background-color: var(--surface);
   padding: 0 14px; font-size: 15px; color: var(--text); outline: none;
+  width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
+}
+.form select {
+  appearance: none; -webkit-appearance: none; -moz-appearance: none;
+  padding-right: 40px; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237a7276' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 16px 16px;
+}
+[data-theme="dark"] .form select, [data-theme="twilight"] .form select, [data-theme="grey"] .form select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b5b8be' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
 }
 .form input:focus, .form select:focus { border-color: var(--accent); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.row2 > *, .row2 label { min-width: 0; }
 .notice { display: flex; align-items: center; gap: 8px; background: var(--accent-soft); color: var(--accent); border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 500; }
 .form .drop {
   border: 1px dashed var(--border); border-radius: 14px; background: var(--surface); padding: 22px;
@@ -289,6 +300,20 @@ h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02
 .admin-bell-pop { width: 280px; max-width: calc(100vw - 16px); max-height: 70vh; overflow-y: auto; }
 .admin-bell-pop .pop-row { flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
 .admin-bell-pop .pop-row .fm { overflow-wrap: anywhere; }
+
+/* Reader views for images, text files and slides/Office documents */
+.reader-img { display: block; max-width: 100%; height: auto; margin: 0 auto; cursor: zoom-in; }
+.reader-img.zoomed { max-width: none; width: 200%; cursor: zoom-out; }
+.reader-text {
+  width: 100%; align-self: flex-start; margin: 0; padding: 16px; text-align: left;
+  white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 14px; line-height: 1.6; color: var(--text);
+}
+.doc-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 20px; text-align: center; }
+.doc-badge {
+  min-width: 64px; padding: 14px 12px; border-radius: 14px; background: var(--accent-soft); color: var(--accent);
+  font-size: 18px; font-weight: 700; letter-spacing: 0.04em; margin-bottom: 4px;
+}
+.doc-card .primary { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; padding: 0 20px; }
 
 /* in-app update popup (Android app only) */
 .update-scrim { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 1000; }
