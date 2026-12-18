@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { getNewMaterials, clearNewMaterials, getCourse } from "../db/localDb";
+import { getNewMaterials, clearNewMaterials, getCourse, getMaterial, getSchool, getProgramme } from "../db/localDb";
 import ThemeSwitcher from "./ThemeSwitcher";
 import { API_URL } from "../db/sync";
 
@@ -33,6 +33,41 @@ export function Icon({ name, size = 22 }) {
       <path d={iconPaths[name]} />
     </svg>
   );
+}
+
+// Works out the Upload link for the page the user is on, so the Upload form
+// can pre-fill the university, school, programme and year they are looking at
+function getUploadLink(pathname) {
+  const uniMatch = pathname.match(/^\/uni\/([^/]+)/);
+  if (uniMatch) return "/upload?university=" + uniMatch[1];
+
+  const schoolMatch = pathname.match(/^\/school\/([^/]+)/);
+  if (schoolMatch) {
+    const school = getSchool(schoolMatch[1]);
+    if (school) return "/upload?university=" + school.university_id + "&school=" + school.id;
+  }
+
+  const programmeMatch = pathname.match(/^\/programme\/([^/]+)(?:\/y\/([^/]+))?/);
+  if (programmeMatch) {
+    const programme = getProgramme(programmeMatch[1]);
+    if (programme) {
+      let link = "/upload?university=" + programme.university_id + "&school=" + programme.school_id + "&programme=" + programme.id;
+      if (programmeMatch[2]) link += "&year=" + programmeMatch[2];
+      return link;
+    }
+  }
+
+  const courseMatch = pathname.match(/^\/course\/([^/]+)/);
+  if (courseMatch) return "/upload?course=" + courseMatch[1];
+
+  const readMatch = pathname.match(/^\/read\/([^/]+)/);
+  if (readMatch) {
+    const material = getMaterial(readMatch[1]);
+    if (material) return "/upload?course=" + material.course_id;
+  }
+
+  // Home and other pages open the Upload form with nothing pre-filled
+  return "/upload";
 }
 
 function TopBar({ back, crumb, showUpload = true, right }) {
@@ -126,7 +161,7 @@ function TopBar({ back, crumb, showUpload = true, right }) {
           </Link>
         )}
         {showUpload && (
-          <Link to="/upload" className="icon-btn" aria-label="Upload" data-tip="Upload">
+          <Link to={getUploadLink(location.pathname)} className="icon-btn" aria-label="Upload" data-tip="Upload">
             <Icon name="upload" />
           </Link>
         )}

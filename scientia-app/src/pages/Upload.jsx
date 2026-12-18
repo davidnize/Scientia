@@ -4,7 +4,7 @@ import TopBar, { Icon } from "../components/TopBar";
 import { formatSize } from "../components/FileRow";
 import { yearName } from "../components/YearPicker";
 import {
-  getUniversities, getSchools, getProgrammesForSchool, getProgramme, getCourse, getCourseProgramme, getCourses,
+  getUniversities, getUniversity, getSchools, getSchool, getProgrammesForSchool, getProgramme, getCourse, getCourseProgramme, getCourses,
 } from "../db/localDb";
 import { API_URL } from "../db/sync";
 
@@ -37,20 +37,34 @@ function Upload() {
   const startProgramme = startCourse ? getCourseProgramme(startCourse) : null;
 
   const universities = getUniversities();
-  const firstUniversity = universities.length > 0 ? String(universities[0].id) : "";
-  let startUniversity = searchParams.get("university") || firstUniversity;
-  if (startProgramme) startUniversity = String(startProgramme.university_id);
+  // Only pre-fill the levels the user was looking at; anything else starts empty
+  const paramUniversity = getUniversity(searchParams.get("university"));
+  const paramSchool = getSchool(searchParams.get("school"));
+  const paramProgramme = getProgramme(searchParams.get("programme"));
 
-  const firstSchool = getSchools(startUniversity)[0];
-  let startSchool = searchParams.get("school") || (firstSchool ? String(firstSchool.id) : "");
-  if (startProgramme && startProgramme.school_id) startSchool = String(startProgramme.school_id);
+  let startUniversity = "";
+  let startSchool = "";
+  let startProgrammeId = "";
+  let startYear = "";
 
-  const firstProgramme = getProgrammesForSchool(startSchool)[0];
-  let startProgrammeId = searchParams.get("programme") || (firstProgramme ? String(firstProgramme.id) : "");
-  if (startProgramme) startProgrammeId = String(startProgramme.id);
-
-  let startYear = searchParams.get("year") || "1";
-  if (startCourse) startYear = String(startCourse.year);
+  if (paramUniversity) startUniversity = String(paramUniversity.id);
+  if (paramSchool) {
+    startUniversity = String(paramSchool.university_id);
+    startSchool = String(paramSchool.id);
+  }
+  if (paramProgramme) {
+    startUniversity = String(paramProgramme.university_id);
+    startSchool = String(paramProgramme.school_id);
+    startProgrammeId = String(paramProgramme.id);
+    const paramYear = Number(searchParams.get("year"));
+    if (paramYear >= 1 && paramYear <= paramProgramme.years) startYear = String(paramYear);
+  }
+  if (startProgramme) {
+    startUniversity = String(startProgramme.university_id);
+    startSchool = String(startProgramme.school_id);
+    startProgrammeId = String(startProgramme.id);
+    startYear = String(startCourse.year);
+  }
 
   const [universityId, setUniversityId] = useState(startUniversity);
   const [schoolId, setSchoolId] = useState(startSchool);
@@ -79,37 +93,42 @@ function Upload() {
     }
   }
 
-  function firstProgrammeId(id) {
-    const list = id ? getProgrammesForSchool(id) : [];
-    return list.length > 0 ? String(list[0].id) : "";
-  }
-
+  // When a parent is changed, the levels below it start empty again so the user picks them
   function chooseUniversity(value) {
-    const nextSchools = getSchools(value);
-    const nextSchool = nextSchools.length > 0 ? String(nextSchools[0].id) : "";
     setUniversityId(value);
-    setSchoolId(nextSchool);
-    setProgrammeId(firstProgrammeId(nextSchool));
-    setStudyYear("1");
+    setSchoolId("");
+    setProgrammeId("");
+    setStudyYear("");
   }
 
   function chooseSchool(value) {
     setSchoolId(value);
-    setProgrammeId(firstProgrammeId(value));
-    setStudyYear("1");
+    setProgrammeId("");
+    setStudyYear("");
   }
 
   function chooseProgramme(value) {
     setProgrammeId(value);
-    setStudyYear("1");
+    setStudyYear("");
   }
 
   async function loadMyUploads() {
     const ids = getMyUploadIds();
-    if (ids.length === 0 || !navigator.onLine) return;
+    if (ids.length === 0) {
+      // nothing saved on this device, so clear any old cached list
+      setMyUploads([]);
+      localStorage.removeItem("scientia-my-uploads-cache");
+      return;
+    }
+    if (!navigator.onLine) return;
     try {
       const response = await fetch(API_URL + "/uploads/status?ids=" + ids.join(","));
       const data = await response.json();
+      if (!response.ok || !Array.isArray(data)) return;
+      // Forget saved ids the server no longer has (for example uploads deleted by the admin)
+      const liveIds = data.map((item) => item.id);
+      const keptIds = ids.filter((id) => liveIds.includes(Number(id)));
+      localStorage.setItem("scientia-my-uploads", JSON.stringify(keptIds));
       setMyUploads(data);
       localStorage.setItem("scientia-my-uploads-cache", JSON.stringify(data));
     } catch (error) {
@@ -142,8 +161,8 @@ function Upload() {
       setMessage("You're offline. Connect to the internet to upload.");
       return;
     }
-    if (files.length === 0 || schoolId === "" || programmeId === "" || courseCode === "") {
-      setMessage("Choose a school, programme, year of study, course code and at least one file.");
+    if (universityId === "" || schoolId === "" || programmeId === "" || studyYear === "" || courseCode.trim() === "" || files.length === 0) {
+      setMessage("Choose a university, school, programme, year of study, course code and at least one file.");
       return;
     }
 
@@ -195,7 +214,7 @@ function Upload() {
         <div className="tabs">
           <button className={tab === "upload" ? "active" : ""} onClick={() => setTab("upload")}>Upload</button>
           <button className={tab === "mine" ? "active" : ""} onClick={() => setTab("mine")}>
-            My uploads <span className="count">{getMyUploadIds().length}</span>
+            My uploads {myUploads.length > 0 && <span className="count">{myUploads.length}</span>}
           </button>
         </div>
 
@@ -206,6 +225,7 @@ function Upload() {
             <label>
               University
               <select value={universityId} onChange={(event) => chooseUniversity(event.target.value)}>
+                <option value="">Select university</option>
                 {universities.map((university) => (
                   <option key={university.id} value={university.id}>{university.short_name}</option>
                 ))}
@@ -214,8 +234,8 @@ function Upload() {
 
             <label>
               School
-              <select value={schoolId} onChange={(event) => chooseSchool(event.target.value)} disabled={schools.length === 0}>
-                {schools.length === 0 && <option value="">No schools</option>}
+              <select value={schoolId} onChange={(event) => chooseSchool(event.target.value)}>
+                <option value="">{universityId === "" ? "Select university first" : "Select school"}</option>
                 {schools.map((item) => (
                   <option key={item.id} value={item.id}>{item.name}</option>
                 ))}
@@ -224,8 +244,8 @@ function Upload() {
 
             <label>
               Programme
-              <select value={programmeId} onChange={(event) => chooseProgramme(event.target.value)} disabled={programmes.length === 0}>
-                {programmes.length === 0 && <option value="">No programmes</option>}
+              <select value={programmeId} onChange={(event) => chooseProgramme(event.target.value)}>
+                <option value="">{schoolId === "" ? "Select school first" : "Select programme"}</option>
                 {programmes.map((item) => (
                   <option key={item.id} value={item.id}>{item.name}</option>
                 ))}
@@ -235,7 +255,8 @@ function Upload() {
             <div className="row2">
               <label>
                 Year of study
-                <select value={studyYear} onChange={(event) => setStudyYear(event.target.value)} disabled={!programme}>
+                <select value={studyYear} onChange={(event) => setStudyYear(event.target.value)}>
+                  <option value="">{programme ? "Select year" : "Select programme first"}</option>
                   {studyYears.map((number) => (
                     <option key={number} value={number}>{yearName(number)}</option>
                   ))}
