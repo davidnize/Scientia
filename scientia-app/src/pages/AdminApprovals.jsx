@@ -178,7 +178,9 @@ function AdminApprovals() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = (item.code + " - " + item.title + ".pdf").replace(/[\\/:*?"<>|]/g, "_");
+      // Use the real file extension (pptx, docx, png...), older materials are PDFs
+      const ext = item.file_ext || (blob.type && blob.type.startsWith("image/") ? blob.type.slice(6) : "pdf");
+      link.download = (item.code + " - " + item.title + "." + ext).replace(/[\\/:*?"<>|]/g, "_");
       document.body.appendChild(link);
       link.click();
       link.remove();

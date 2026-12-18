@@ -3,7 +3,7 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
-import pool from "../db.js";
+import pool, { ensureFileExtColumn, fileTypes, getMaterialExt } from "../db.js";
 import { isDriveEnabled, uploadToDrive } from "../gdrive.js";
 
 const router = express.Router();
@@ -24,12 +24,14 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage: storage,
-  limits: { fileSize: 10 * 1024 * 1024 },
+  limits: { fileSize: 20 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    if (file.mimetype === "application/pdf") {
+    // Check the extension, because some phones send slides and Word files as "application/octet-stream"
+    const ext = path.extname(file.originalname).toLowerCase().slice(1);
+    if (fileTypes[ext]) {
       cb(null, true);
     } else {
-      cb(new Error("Only PDF files are allowed"));
+      cb(new Error("This file type is not supported. Please choose a PDF, slides, Word, Excel, text or image file."));
     }
   },
 });
@@ -68,18 +70,48 @@ function isRealPdf(filePath) {
   return bytesRead === 4 && buffer.toString("latin1") === "%PDF";
 }
 
+// Checks the first bytes of the file, so a renamed program or web page cannot be uploaded
+function isRealFile(filePath, ext) {
+  const fd = fs.openSync(filePath, "r");
+  const buffer = Buffer.alloc(16);
+  const bytesRead = fs.readSync(fd, buffer, 0, 16, 0);
+  fs.closeSync(fd);
+  const start = buffer.toString("latin1", 0, bytesRead);
+
+  if (ext === "pdf") return isRealPdf(filePath);
+  if (ext === "jpg" || ext === "jpeg") return bytesRead >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (ext === "png") return bytesRead >= 4 && buffer[0] === 0x89 && start.slice(1, 4) === "PNG";
+  if (ext === "webp") return start.slice(0, 4) === "RIFF" && start.slice(8, 12) === "WEBP";
+  // New Office and OpenDocument files are zip files inside
+  if (["pptx", "docx", "xlsx", "odp", "odt", "ods"].includes(ext)) return start.slice(0, 2) === "PK";
+  // Old Office files start with these bytes
+  if (["ppt", "doc", "xls"].includes(ext)) return bytesRead >= 4 && buffer.readUInt32BE(0) === 0xd0cf11e0;
+  if (ext === "txt") {
+    // Text files must not be programs or web pages
+    const text = fs.readFileSync(filePath, "utf8").slice(0, 1000).trim().toLowerCase();
+    if (buffer.subarray(0, bytesRead).includes(0)) return false;
+    if (text.startsWith("<!doctype") || text.startsWith("<html") || text.startsWith("<script") || text.startsWith("<?xml")) return false;
+    return true;
+  }
+  return false;
+}
+
 router.post("/", limitUploads, (req, res) => {
   upload.single("file")(req, res, async (uploadError) => {
     if (uploadError) {
+      if (uploadError.code === "LIMIT_FILE_SIZE") {
+        return res.status(400).json({ error: "File is too big. Files can be up to 20 MB." });
+      }
       return res.status(400).json({ error: uploadError.message });
     }
     if (!req.file) {
-      return res.status(400).json({ error: "Please choose a PDF file" });
+      return res.status(400).json({ error: "Please choose a file" });
     }
 
-    if (!isRealPdf(req.file.path)) {
+    const fileExt = path.extname(req.file.originalname).toLowerCase().slice(1);
+    if (!isRealFile(req.file.path, fileExt)) {
       fs.unlinkSync(req.file.path);
-      return res.status(400).json({ error: "This file is not a real PDF. Please choose a PDF file." });
+      return res.status(400).json({ error: "This file does not look like a real " + fileExt.toUpperCase() + " file. Please choose another file." });
     }
 
     const { university_id, school_id, programme_id, year_of_study, course_code, exam_year, type, title } = req.body;
@@ -165,11 +197,11 @@ router.post("/", limitUploads, (req, res) => {
         return res.status(400).json({ error: "More than one programme has " + course_code + ". Please choose your programme and year of study." });
       }
 
-      // When Google Drive is set up, save the PDF there instead of on this server's disk
+      // When Google Drive is set up, save the file there instead of on this server's disk
       let fileUrl = req.file.filename;
       if (isDriveEnabled()) {
         try {
-          const driveFileId = await uploadToDrive(req.file.path, req.file.filename);
+          const driveFileId = await uploadToDrive(req.file.path, req.file.filename, fileTypes[fileExt]);
           fileUrl = "gdrive:" + driveFileId;
         } finally {
           if (fs.existsSync(req.file.path)) {
@@ -184,11 +216,12 @@ router.post("/", limitUploads, (req, res) => {
         finalTitle = (year ? year + " " : "") + (typeNames[type] || "File");
       }
 
+      await ensureFileExtColumn();
       const result = await pool.query(
-        "INSERT INTO materials (title, type, exam_year, file_url, file_size, course_id, status) " +
-          "VALUES ($1, $2, $3, $4, $5, $6, 'pending') " +
+        "INSERT INTO materials (title, type, exam_year, file_url, file_size, course_id, status, file_ext) " +
+          "VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7) " +
           "RETURNING id, title, type, exam_year, status, updated_at",
-        [finalTitle, type, year, fileUrl, req.file.size, courseResult.rows[0].id]
+        [finalTitle, type, year, fileUrl, req.file.size, courseResult.rows[0].id, fileExt]
       );
 
       res.status(201).json(result.rows[0]);
@@ -213,13 +246,19 @@ router.get("/status", async (req, res) => {
       return res.json([]);
     }
 
+    await ensureFileExtColumn();
     const result = await pool.query(
       "SELECT materials.id, materials.title, materials.type, materials.exam_year, " +
-        "materials.status, materials.updated_at, courses.code " +
+        "materials.status, materials.updated_at, courses.code, materials.file_ext, materials.file_url " +
         "FROM materials JOIN courses ON courses.id = materials.course_id " +
         "WHERE materials.id = ANY($1) ORDER BY materials.id DESC",
       [ids]
     );
+    // Tell the app which kind of file each upload is (older uploads count as PDF)
+    for (const row of result.rows) {
+      row.file_ext = getMaterialExt(row);
+      delete row.file_url;
+    }
     res.json(result.rows);
   } catch (error) {
     console.error(error.message);

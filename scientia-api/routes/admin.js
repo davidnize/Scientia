@@ -2,7 +2,7 @@ import express from "express";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
-import pool from "../db.js";
+import pool, { ensureFileExtColumn, fileTypes, getMaterialExt } from "../db.js";
 import requireAdmin from "../middleware/requireAdmin.js";
 import { sendDriveFile, deleteDriveFile } from "../gdrive.js";
 
@@ -62,7 +62,8 @@ router.post("/materials/:id/reject", async (req, res) => {
 
 router.get("/files/:id", async (req, res) => {
   try {
-    const result = await pool.query("SELECT file_url FROM materials WHERE id = $1", [
+    await ensureFileExtColumn();
+    const result = await pool.query("SELECT file_url, file_ext, title FROM materials WHERE id = $1", [
       req.params.id,
     ]);
     if (result.rows.length === 0 || !result.rows[0].file_url) {
@@ -73,7 +74,8 @@ router.get("/files/:id", async (req, res) => {
 
     if (fileUrl.startsWith("gdrive:")) {
       const driveFileId = fileUrl.slice("gdrive:".length);
-      return await sendDriveFile(driveFileId, res);
+      const ext = getMaterialExt(result.rows[0]);
+      return await sendDriveFile(driveFileId, res, fileTypes[ext], "material-" + req.params.id + "." + ext);
     }
 
     if (fileUrl.startsWith("http")) {
@@ -84,6 +86,10 @@ router.get("/files/:id", async (req, res) => {
     if (!fs.existsSync(filePath)) {
       return res.status(404).json({ error: "File not found" });
     }
+    // Send the real file type and extension (PDF, PPTX, DOCX, image...)
+    const ext = getMaterialExt(result.rows[0]);
+    res.setHeader("Content-Type", fileTypes[ext]);
+    res.setHeader("Content-Disposition", 'inline; filename="material-' + req.params.id + "." + ext + '"');
     res.sendFile(filePath);
   } catch (error) {
     console.error(error.message);
@@ -119,7 +125,7 @@ function getPendingUploads() {
     "SELECT materials.id, materials.title, materials.type, materials.exam_year, " +
       "materials.file_size, materials.updated_at, courses.code, " +
       "universities.short_name AS university, programmes.name AS programme_name, " +
-      "courses.year AS year_of_study " +
+      "courses.year AS year_of_study, materials.file_ext, materials.file_url " +
       "FROM materials " +
       "JOIN courses ON courses.id = materials.course_id " +
       "JOIN programmes ON programmes.id = courses.programme_id " +
@@ -133,7 +139,7 @@ function getLiveMaterials() {
     "SELECT materials.id, materials.title, materials.type, materials.exam_year, " +
       "materials.file_size, materials.updated_at, courses.code, " +
       "universities.short_name AS university, programmes.name AS programme_name, " +
-      "courses.year AS year_of_study " +
+      "courses.year AS year_of_study, materials.file_ext, materials.file_url " +
       "FROM materials " +
       "JOIN courses ON courses.id = materials.course_id " +
       "JOIN programmes ON programmes.id = courses.programme_id " +
@@ -150,7 +156,13 @@ function getSuggestions() {
 // Everything the admin page and the admin bell need, in one request
 router.get("/overview", async (req, res) => {
   try {
+    await ensureFileExtColumn();
     const [pending, suggestions, live] = await Promise.all([getPendingUploads(), getSuggestions(), getLiveMaterials()]);
+    // Tell the admin page which kind of file each one is (older materials count as PDF)
+    for (const row of pending.rows.concat(live.rows)) {
+      row.file_ext = getMaterialExt(row);
+      delete row.file_url;
+    }
     res.json({
       pending: pending.rows,
       live: live.rows,

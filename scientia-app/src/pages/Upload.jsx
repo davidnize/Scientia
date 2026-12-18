@@ -19,6 +19,14 @@ function addMyUpload(id) {
   localStorage.setItem("scientia-my-uploads", JSON.stringify(ids));
 }
 
+// Files the upload accepts: PDFs, slides, Word, Excel, OpenDocument, text and photos
+const allowedExtensions = ["pdf", "ppt", "pptx", "doc", "docx", "xls", "xlsx", "odp", "odt", "ods", "txt", "jpg", "jpeg", "png", "webp"];
+const maxFileSize = 20 * 1024 * 1024;
+
+function fileExtension(name) {
+  return name.includes(".") ? name.split(".").pop().toLowerCase() : "";
+}
+
 const statusNames = { pending: "Pending review", approved: "Approved", rejected: "Rejected" };
 
 function Upload() {
@@ -115,9 +123,9 @@ function Upload() {
 
   function chooseFiles(event) {
     const chosen = Array.from(event.target.files);
-    const good = chosen.filter((file) => file.type === "application/pdf" && file.size <= 10 * 1024 * 1024);
+    const good = chosen.filter((file) => allowedExtensions.includes(fileExtension(file.name)) && file.size <= maxFileSize);
     if (good.length < chosen.length) {
-      setMessage("Only PDF files up to 10 MB can be uploaded.");
+      setMessage("Only PDF, slides, Word, Excel, text and image files up to 20 MB can be uploaded.");
     } else {
       setMessage("");
     }
@@ -135,7 +143,7 @@ function Upload() {
       return;
     }
     if (files.length === 0 || schoolId === "" || programmeId === "" || courseCode === "") {
-      setMessage("Choose a school, programme, year of study, course code and at least one PDF.");
+      setMessage("Choose a school, programme, year of study, course code and at least one file.");
       return;
     }
 
@@ -263,15 +271,15 @@ function Upload() {
             <label className="drop">
               <Icon name="upload" />
               <b>Choose files</b>
-              <span className="muted small">PDF, up to 10 MB each · you can pick several</span>
-              <input type="file" accept="application/pdf" multiple onChange={chooseFiles} hidden />
+              <span className="muted small">PDF, PPTX, DOCX, images and more · up to 20 MB each · you can pick several</span>
+              <input type="file" accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.odp,.odt,.ods,.txt,.jpg,.jpeg,.png,.webp" multiple onChange={chooseFiles} hidden />
             </label>
 
             {files.map((file, index) => (
               <div key={index} className="picked">
                 <div>
                   <div className="fn small">{file.name}</div>
-                  <div className="fm">PDF · {formatSize(file.size)}</div>
+                  <div className="fm">{fileExtension(file.name).toUpperCase()} · {formatSize(file.size)}</div>
                 </div>
                 <button type="button" className="icon-btn" onClick={() => removeFile(index)} aria-label="Remove">
                   <Icon name="close" size={16} />

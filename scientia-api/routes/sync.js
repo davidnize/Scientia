@@ -1,11 +1,13 @@
 import express from "express";
-import pool from "../db.js";
+import pool, { ensureFileExtColumn, getMaterialExt } from "../db.js";
 
 const router = express.Router();
 
 router.get("/", async (req, res) => {
   try {
     const since = req.query.since || "1970-01-01 00:00:00";
+
+    await ensureFileExtColumn();
 
     const timeResult = await pool.query("SELECT LOCALTIMESTAMP::text AS now");
 
@@ -15,7 +17,7 @@ router.get("/", async (req, res) => {
     const courses = await pool.query("SELECT * FROM courses ORDER BY code");
 
     const materials = await pool.query(
-      "SELECT id, title, type, exam_year, file_size, preview_url, course_id, updated_at " +
+      "SELECT id, title, type, exam_year, file_size, preview_url, course_id, updated_at, file_ext, file_url " +
         "FROM materials WHERE status = 'approved' AND updated_at > $1",
       [since]
     );
@@ -32,6 +34,12 @@ router.get("/", async (req, res) => {
       deletedIds = deleted.rows.map((row) => row.id);
     } catch (deletedError) {
       // The table only exists after the admin has deleted a material
+    }
+
+    // Tell the app which kind of file each material is (older materials count as PDF)
+    for (const row of materials.rows) {
+      row.file_ext = getMaterialExt(row);
+      delete row.file_url;
     }
 
     res.json({

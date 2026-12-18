@@ -4,6 +4,11 @@ import { Icon } from "./TopBar";
 import { API_URL } from "../db/sync";
 import { isSaved, saveFile } from "../storage/offlineFiles";
 
+// The file type label shown under a file name, for example "PDF" or "PPTX"
+export function fileTypeName(material) {
+  return material && material.file_ext ? material.file_ext.toUpperCase() : "PDF";
+}
+
 export function formatSize(bytes) {
   if (!bytes) return "";
   if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + " KB";
@@ -20,7 +25,7 @@ function FileRow({ material, nested }) {
   const [message, setMessage] = useState("");
 
   const isMemo = material.type === "memo";
-  let details = "PDF · " + formatSize(material.file_size);
+  let details = fileTypeName(material) + " · " + formatSize(material.file_size);
   if (isMemo) details = "Worked solutions · " + formatSize(material.file_size);
   if (saved) details = details + " · Saved";
   else if (!navigator.onLine) details = details + " · Needs internet";

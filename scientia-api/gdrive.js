@@ -36,7 +36,9 @@ export async function getAccessToken() {
   return savedToken;
 }
 
-export async function uploadToDrive(filePath, fileName) {
+// mimeType is the real type of the file (PDF, slides, Word, image...). Older callers without it get PDF
+export async function uploadToDrive(filePath, fileName, mimeType) {
+  const contentType = mimeType || "application/pdf";
   const token = await getAccessToken();
   const fileSize = fs.statSync(filePath).size;
 
@@ -47,7 +49,7 @@ export async function uploadToDrive(filePath, fileName) {
       headers: {
         Authorization: "Bearer " + token,
         "Content-Type": "application/json; charset=UTF-8",
-        "X-Upload-Content-Type": "application/pdf",
+        "X-Upload-Content-Type": contentType,
         "X-Upload-Content-Length": String(fileSize),
       },
       body: JSON.stringify({
@@ -69,7 +71,7 @@ export async function uploadToDrive(filePath, fileName) {
   const uploadResponse = await fetch(uploadUrl, {
     method: "PUT",
     headers: {
-      "Content-Type": "application/pdf",
+      "Content-Type": contentType,
       "Content-Length": String(fileSize),
     },
     body: fs.createReadStream(filePath),
@@ -84,7 +86,8 @@ export async function uploadToDrive(filePath, fileName) {
   return uploaded.id;
 }
 
-export async function sendDriveFile(fileId, res) {
+// Sends the Drive file with its real type and, when given, a download name with the real extension
+export async function sendDriveFile(fileId, res, mimeType, downloadName) {
   const token = await getAccessToken();
 
   const driveResponse = await fetch(
@@ -100,7 +103,10 @@ export async function sendDriveFile(fileId, res) {
     throw new Error("Could not download file from Google Drive (status " + driveResponse.status + ")");
   }
 
-  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Type", mimeType || "application/pdf");
+  if (downloadName) {
+    res.setHeader("Content-Disposition", "inline; filename=\"" + downloadName.replace(/["\\]/g, "_") + "\"");
+  }
   Readable.fromWeb(driveResponse.body).pipe(res);
 }
 
