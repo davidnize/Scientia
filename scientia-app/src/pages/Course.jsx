@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import TopBar, { Icon } from "../components/TopBar";
-import FileRow from "../components/FileRow";
+import FileRow, { formatSize } from "../components/FileRow";
 import { getCourse, getCourseUniversity, getCourseProgramme, getMaterials } from "../db/localDb";
-import { syncNow } from "../db/sync";
+import { syncNow, API_URL } from "../db/sync";
+import { isSaved, saveFile } from "../storage/offlineFiles";
 
 const filters = [
   { id: "all", name: "All" },
@@ -19,6 +20,9 @@ function Course() {
   const [type, setType] = useState("all");
   const [year, setYear] = useState("all");
   const [syncTick, setSyncTick] = useState(0);
+  const [saveProgress, setSaveProgress] = useState("");
+  const [saveMessage, setSaveMessage] = useState("");
+  const [savedTick, setSavedTick] = useState(0);
 
   // Checks the server for newly approved (or deleted) papers when the course is opened
   useEffect(() => {
@@ -64,6 +68,50 @@ function Course() {
     });
   }
 
+  // Papers of this course that are not saved offline yet (savedTick makes this re-check after saving)
+  const unsaved = allMaterials.filter((material) => !isSaved(material.id));
+  let unsavedBytes = 0;
+  let unsavedWithSize = 0;
+  for (const material of unsaved) {
+    if (material.file_size) {
+      unsavedBytes += material.file_size;
+      unsavedWithSize++;
+    }
+  }
+
+  let saveAllText = "Save all " + unsaved.length + (unsaved.length === 1 ? " paper" : " papers");
+  if (unsavedWithSize > 0) saveAllText = saveAllText + " · " + formatSize(unsavedBytes);
+  if (unsaved.length < allMaterials.length) saveAllText = "Save remaining " + unsaved.length + (unsaved.length === 1 ? " paper" : " papers") + (unsavedWithSize > 0 ? " · " + formatSize(unsavedBytes) : "");
+  if (unsaved.length === 0) saveAllText = "All saved";
+  if (saveProgress) saveAllText = saveProgress;
+
+  // Saves the unsaved papers one by one, a failed paper is skipped so the others still save
+  async function handleSaveAll() {
+    if (saveProgress || unsaved.length === 0) return;
+    if (!navigator.onLine) {
+      setSaveMessage("You're offline. Try again when you have internet.");
+      return;
+    }
+    setSaveMessage("");
+    const toSave = unsaved;
+    let failed = 0;
+    for (let i = 0; i < toSave.length; i++) {
+      setSaveProgress("Saving " + (i + 1) + "/" + toSave.length + "…");
+      try {
+        const response = await fetch(API_URL + "/files/" + toSave[i].id);
+        if (!response.ok) throw new Error("Download failed");
+        const blob = await response.blob();
+        await saveFile(toSave[i].id, blob);
+      } catch (error) {
+        failed++;
+      }
+    }
+    setSaveProgress("");
+    setSavedTick((tick) => tick + 1);
+    if (failed > 0) setSaveMessage("Could not save " + failed + (failed === 1 ? " paper" : " papers") + ". Tap again to retry.");
+    else setSaveMessage("Saved for offline use.");
+  }
+
   return (
     <div className="page">
       <TopBar back crumb={crumb} />
@@ -81,6 +129,16 @@ function Course() {
             <Icon name="upload" size={18} /> Upload a paper
           </Link>
         </div>
+
+        {allMaterials.length > 0 && (
+          <div>
+            <button className="primary small-btn" onClick={handleSaveAll}
+              disabled={unsaved.length === 0 || saveProgress !== ""}>
+              <Icon name={unsaved.length === 0 ? "check" : "download"} size={16} /> {saveAllText}
+            </button>
+            {saveMessage && <p className="muted small file-msg">{saveMessage}</p>}
+          </div>
+        )}
 
         <div className="chips">
           {filters.map((filter) => (
@@ -115,7 +173,7 @@ function Course() {
         {mainList.map((material) => {
           const memo = type === "all" && material.type === "exam" ? memoFor(material) : null;
           return (
-            <div key={material.id}>
+            <div key={material.id + "-" + savedTick}>
               <FileRow material={material} />
               {memo && <FileRow material={memo} nested />}
             </div>
