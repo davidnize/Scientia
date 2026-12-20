@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Routes, Route } from "react-router-dom";
+import { Capacitor } from "@capacitor/core";
+import { App as CapacitorApp } from "@capacitor/app";
 import { openLocalDb } from "./db/localDb";
 import { startBackgroundSync } from "./db/sync";
 import { loadSavedTheme } from "./components/ThemeSwitcher";
@@ -62,6 +64,23 @@ function App() {
       startBackgroundSync(() => setSyncCount((count) => count + 1));
     }
     start();
+  }, []);
+
+  // Android back button: go to the previous page, and only close the app when there is no page to go back to
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) {
+      return;
+    }
+    const listener = CapacitorApp.addListener("backButton", ({ canGoBack }) => {
+      if (canGoBack) {
+        window.history.back();
+      } else {
+        CapacitorApp.exitApp();
+      }
+    });
+    return () => {
+      listener.then((handle) => handle.remove());
+    };
   }, []);
 
   // The overlay stays in the same spot so it is not restarted when loading finishes
