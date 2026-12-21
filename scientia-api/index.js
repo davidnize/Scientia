@@ -32,7 +32,6 @@ async function seedCbuLusaka() {
     const currentFolder = path.dirname(fileURLToPath(import.meta.url));
     const sql = fs.readFileSync(path.join(currentFolder, "seed-cbu-lusaka.sql"), "utf8");
     await pool.query(sql);
-    console.log("CBU Lusaka Campus catalog checked");
   } catch (error) {
     console.error("Could not add the CBU Lusaka Campus catalog:", error.message);
   }
