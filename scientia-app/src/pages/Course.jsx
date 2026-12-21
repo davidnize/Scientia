@@ -73,15 +73,15 @@ function Course() {
   let unsavedBytes = 0;
   let unsavedWithSize = 0;
   for (const material of unsaved) {
-    if (material.file_size) {
-      unsavedBytes += material.file_size;
+    if (Number(material.file_size)) {
+      unsavedBytes += Number(material.file_size) || 0;
       unsavedWithSize++;
     }
   }
 
-  let saveAllText = "Save all " + unsaved.length + (unsaved.length === 1 ? " paper" : " papers");
+  let saveAllText = "Save all " + unsaved.length;
   if (unsavedWithSize > 0) saveAllText = saveAllText + " · " + formatSize(unsavedBytes);
-  if (unsaved.length < allMaterials.length) saveAllText = "Save remaining " + unsaved.length + (unsaved.length === 1 ? " paper" : " papers") + (unsavedWithSize > 0 ? " · " + formatSize(unsavedBytes) : "");
+  if (unsaved.length < allMaterials.length) saveAllText = "Save remaining " + unsaved.length + (unsavedWithSize > 0 ? " · " + formatSize(unsavedBytes) : "");
   if (unsaved.length === 0) saveAllText = "All saved";
   if (saveProgress) saveAllText = saveProgress;
 
@@ -90,6 +90,7 @@ function Course() {
     if (saveProgress || unsaved.length === 0) return;
     if (!navigator.onLine) {
       setSaveMessage("You're offline. Try again when you have internet.");
+      setTimeout(() => setSaveMessage(""), 4000);
       return;
     }
     setSaveMessage("");
@@ -110,10 +111,12 @@ function Course() {
     setSavedTick((tick) => tick + 1);
     if (failed > 0) setSaveMessage("Could not save " + failed + (failed === 1 ? " paper" : " papers") + ". Tap again to retry.");
     else setSaveMessage("Saved for offline use.");
+    // The small message above the button disappears by itself
+    setTimeout(() => setSaveMessage(""), 4000);
   }
 
   return (
-    <div className="page">
+    <div className={"page" + (allMaterials.length > 0 ? " has-fab" : "")}>
       <TopBar back crumb={crumb} />
 
       <div className="stack">
@@ -129,16 +132,6 @@ function Course() {
             <Icon name="upload" size={18} /> Upload a paper
           </Link>
         </div>
-
-        {allMaterials.length > 0 && (
-          <div>
-            <button className="primary small-btn" onClick={handleSaveAll}
-              disabled={unsaved.length === 0 || saveProgress !== ""}>
-              <Icon name={unsaved.length === 0 ? "check" : "download"} size={16} /> {saveAllText}
-            </button>
-            {saveMessage && <p className="muted small file-msg">{saveMessage}</p>}
-          </div>
-        )}
 
         <div className="chips">
           {filters.map((filter) => (
@@ -180,6 +173,17 @@ function Course() {
           );
         })}
       </div>
+
+      {/* Floating Save all button at the bottom-right corner */}
+      {allMaterials.length > 0 && (
+        <div className="fab-wrap">
+          {saveMessage && <div className="fab-msg">{saveMessage}</div>}
+          <button className="fab" onClick={handleSaveAll}
+            disabled={unsaved.length === 0 || saveProgress !== ""}>
+            <Icon name={unsaved.length === 0 ? "check" : "download"} size={18} /> {saveAllText}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

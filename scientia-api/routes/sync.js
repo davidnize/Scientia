@@ -27,6 +27,9 @@ router.get("/", async (req, res) => {
       [since]
     );
 
+    // Ids of every approved material, so the app can drop cached papers that no longer exist
+    const approved = await pool.query("SELECT id FROM materials WHERE status = 'approved'");
+
     // Materials the admin deleted are gone from the table, so their ids are kept in deleted_materials
     let deletedIds = [];
     try {
@@ -50,6 +53,7 @@ router.get("/", async (req, res) => {
       courses: courses.rows,
       materials: materials.rows,
       removed: removed.rows.map((row) => row.id).concat(deletedIds),
+      approvedMaterialIds: approved.rows.map((row) => row.id),
     });
   } catch (error) {
     console.error(error.message);

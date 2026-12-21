@@ -61,6 +61,11 @@ export async function applySync(data) {
 
   catalog.materials = catalog.materials.filter((material) => !data.removed.includes(material.id));
 
+  // The server sends every approved id, so any cached paper that is not in the list was deleted
+  if (data.approvedMaterialIds) {
+    catalog.materials = catalog.materials.filter((material) => data.approvedMaterialIds.includes(material.id));
+  }
+
   for (const material of data.materials) {
     const index = catalog.materials.findIndex((item) => item.id === material.id);
     if (index === -1) {
