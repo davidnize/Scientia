@@ -27,9 +27,9 @@ function LaunchOverlay() {
       setVisible(false);
       return;
     }
-    // 320ms gentle pop/settle, then 280ms fade-out, then remove the overlay
-    const fadeTimer = setTimeout(() => setLeaving(true), 320);
-    const doneTimer = setTimeout(() => setVisible(false), 600);
+    // 320ms gentle pop/settle, hold, then 280ms fade-out, then remove the overlay
+    const fadeTimer = setTimeout(() => setLeaving(true), 1320);
+    const doneTimer = setTimeout(() => setVisible(false), 1600);
     return () => {
       clearTimeout(fadeTimer);
       clearTimeout(doneTimer);

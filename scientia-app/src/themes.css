@@ -62,7 +62,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 .brand { display: flex; align-items: center; gap: 8px; padding-left: 4px; }
 .brand b { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
-.mark { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
+.mark { width: 28px; height: 28px; display: grid; place-items: center; }
+.mark svg { display: block; fill: #c97b8e; }
 .crumb { font-size: 13px; font-weight: 500; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar-right { margin-left: auto; display: flex; align-items: center; gap: 2px; }
 .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; color: var(--text); border-radius: 50%; position: relative; }
@@ -372,7 +373,7 @@ h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02
 .zoom-buttons .round-btn { pointer-events: auto; background: var(--surface); }
 .thumb-img { object-fit: cover; object-position: top center; }
 
-/* Opening animation on cold app launch (~0.6s): matches the dark charcoal splash */
+/* Opening animation on cold app launch (~1.6s): matches the dark charcoal splash */
 .launch-overlay {
   position: fixed; inset: 0; z-index: 3000; background: #1e1a1d;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
