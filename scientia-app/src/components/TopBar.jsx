@@ -24,6 +24,7 @@ const iconPaths = {
   pencil: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
   send: "M21 3L10 14M21 3l-7 18-4-7-7-4z",
   palette: "M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.5-1.5 0-1.2-1-1.5-1-2.5 0-.8.7-1.5 1.5-1.5H17a4 4 0 0 0 4-4c0-4.4-4-8.5-9-8.5z",
+  expand: "M9 3H3v6M15 3h6v6M9 21H3v-6M21 15v6h-6",
 };
 
 export function Icon({ name, size = 22 }) {

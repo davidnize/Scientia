@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Document, Page, pdfjs } from "react-pdf";
 import TopBar, { Icon } from "../components/TopBar";
 import { formatSize, fileTypeName } from "../components/FileRow";
@@ -47,9 +47,241 @@ async function findFileExt(blob, material, headerType) {
   return "pdf";
 }
 
+function isPhoneScreen() {
+  return window.innerWidth <= 720;
+}
+
+function touchDistance(first, second) {
+  const dx = first.clientX - second.clientX;
+  const dy = first.clientY - second.clientY;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+function touchMidpoint(first, second) {
+  return {
+    x: (first.clientX + second.clientX) / 2,
+    y: (first.clientY + second.clientY) / 2,
+  };
+}
+
+function clamp(value, min, max) {
+  if (value < min) return min;
+  if (value > max) return max;
+  return value;
+}
+
+// Pinch to zoom, drag to pan, and double-tap to zoom in or out
+function ZoomPane({ children, resetKey }) {
+  const paneRef = useRef(null);
+  const [scale, setScale] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const scaleRef = useRef(1);
+  const panRef = useRef({ x: 0, y: 0 });
+  const gestureRef = useRef(null);
+  const lastTapRef = useRef(0);
+
+  scaleRef.current = scale;
+  panRef.current = pan;
+
+  useEffect(() => {
+    setScale(1);
+    setPan({ x: 0, y: 0 });
+  }, [resetKey]);
+
+  function clampPan(nextPan, nextScale) {
+    const pane = paneRef.current;
+    const inner = pane ? pane.querySelector(".zoom-inner") : null;
+    if (!pane || !inner || nextScale <= 1) return { x: 0, y: 0 };
+    const minX = Math.min(0, pane.clientWidth - inner.offsetWidth * nextScale);
+    const minY = Math.min(0, pane.clientHeight - inner.offsetHeight * nextScale);
+    return {
+      x: clamp(nextPan.x, minX, 0),
+      y: clamp(nextPan.y, minY, 0),
+    };
+  }
+
+  function applyZoom(nextScale, nextPan) {
+    const zoom = clamp(nextScale, 1, 4);
+    setScale(zoom);
+    setPan(clampPan(nextPan, zoom));
+  }
+
+  function zoomAround(pointX, pointY, nextScale) {
+    const pane = paneRef.current;
+    if (!pane) return;
+    const rect = pane.getBoundingClientRect();
+    const x = pointX - rect.left;
+    const y = pointY - rect.top;
+    const currentScale = scaleRef.current;
+    const currentPan = panRef.current;
+    const ratio = nextScale / currentScale;
+    applyZoom(nextScale, {
+      x: x - (x - currentPan.x) * ratio,
+      y: y - (y - currentPan.y) * ratio,
+    });
+  }
+
+  useEffect(() => {
+    const pane = paneRef.current;
+    if (!pane) return;
+
+    function onTouchStart(event) {
+      if (event.touches.length === 2) {
+        event.preventDefault();
+        const first = event.touches[0];
+        const second = event.touches[1];
+        gestureRef.current = {
+          type: "pinch",
+          startDist: touchDistance(first, second) || 1,
+          startScale: scaleRef.current,
+          startPan: panRef.current,
+          startMid: touchMidpoint(first, second),
+        };
+      } else if (event.touches.length === 1) {
+        const now = Date.now();
+        if (now - lastTapRef.current < 280) {
+          event.preventDefault();
+          const touch = event.touches[0];
+          if (scaleRef.current > 1) applyZoom(1, { x: 0, y: 0 });
+          else zoomAround(touch.clientX, touch.clientY, 2.5);
+          lastTapRef.current = 0;
+          gestureRef.current = null;
+          return;
+        }
+        lastTapRef.current = now;
+        if (scaleRef.current > 1) {
+          gestureRef.current = {
+            type: "pan",
+            startX: event.touches[0].clientX,
+            startY: event.touches[0].clientY,
+            startPan: panRef.current,
+          };
+        }
+      }
+    }
+
+    function onTouchMove(event) {
+      const gesture = gestureRef.current;
+      if (!gesture) return;
+
+      if (gesture.type === "pinch" && event.touches.length === 2) {
+        event.preventDefault();
+        const first = event.touches[0];
+        const second = event.touches[1];
+        const nextScale = clamp(gesture.startScale * (touchDistance(first, second) / gesture.startDist), 1, 4);
+        const mid = touchMidpoint(first, second);
+        const rect = pane.getBoundingClientRect();
+        const startX = gesture.startMid.x - rect.left;
+        const startY = gesture.startMid.y - rect.top;
+        const ratio = nextScale / gesture.startScale;
+        applyZoom(nextScale, {
+          x: startX - (startX - gesture.startPan.x) * ratio + (mid.x - gesture.startMid.x),
+          y: startY - (startY - gesture.startPan.y) * ratio + (mid.y - gesture.startMid.y),
+        });
+      } else if (gesture.type === "pan" && event.touches.length === 1 && scaleRef.current > 1) {
+        event.preventDefault();
+        setPan(clampPan({
+          x: gesture.startPan.x + (event.touches[0].clientX - gesture.startX),
+          y: gesture.startPan.y + (event.touches[0].clientY - gesture.startY),
+        }, scaleRef.current));
+      }
+    }
+
+    function onTouchEnd(event) {
+      if (event.touches.length === 0) {
+        gestureRef.current = null;
+        if (scaleRef.current < 1.05) applyZoom(1, { x: 0, y: 0 });
+      } else if (event.touches.length === 1 && gestureRef.current && gestureRef.current.type === "pinch") {
+        gestureRef.current = {
+          type: "pan",
+          startX: event.touches[0].clientX,
+          startY: event.touches[0].clientY,
+          startPan: panRef.current,
+        };
+      }
+    }
+
+    function onWheel(event) {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const nextScale = clamp(scaleRef.current + (event.deltaY < 0 ? 0.2 : -0.2), 1, 4);
+      zoomAround(event.clientX, event.clientY, nextScale);
+    }
+
+    function onMouseDown(event) {
+      if (scaleRef.current <= 1 || event.button !== 0) return;
+      gestureRef.current = {
+        type: "mouse",
+        startX: event.clientX,
+        startY: event.clientY,
+        startPan: panRef.current,
+      };
+    }
+
+    function onMouseMove(event) {
+      const gesture = gestureRef.current;
+      if (!gesture || gesture.type !== "mouse") return;
+      setPan(clampPan({
+        x: gesture.startPan.x + (event.clientX - gesture.startX),
+        y: gesture.startPan.y + (event.clientY - gesture.startY),
+      }, scaleRef.current));
+    }
+
+    function onMouseUp() {
+      if (gestureRef.current && gestureRef.current.type === "mouse") gestureRef.current = null;
+    }
+
+    pane.addEventListener("touchstart", onTouchStart, { passive: false });
+    pane.addEventListener("touchmove", onTouchMove, { passive: false });
+    pane.addEventListener("touchend", onTouchEnd);
+    pane.addEventListener("touchcancel", onTouchEnd);
+    pane.addEventListener("wheel", onWheel, { passive: false });
+    pane.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+    return () => {
+      pane.removeEventListener("touchstart", onTouchStart);
+      pane.removeEventListener("touchmove", onTouchMove);
+      pane.removeEventListener("touchend", onTouchEnd);
+      pane.removeEventListener("touchcancel", onTouchEnd);
+      pane.removeEventListener("wheel", onWheel);
+      pane.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
+  }, []);
+
+  function zoomBy(amount) {
+    const pane = paneRef.current;
+    if (!pane) return;
+    const rect = pane.getBoundingClientRect();
+    zoomAround(rect.left + rect.width / 2, rect.top + rect.height / 2, scaleRef.current + amount);
+  }
+
+  return (
+    <div className={"zoom-pane" + (scale > 1 ? " zoomed" : "")} ref={paneRef}>
+      <div
+        className="zoom-inner"
+        style={{ transform: "translate(" + pan.x + "px, " + pan.y + "px) scale(" + scale + ")" }}
+      >
+        {children}
+      </div>
+      <div className="zoom-buttons">
+        <button className="round-btn" type="button" aria-label="Zoom out" onClick={() => zoomBy(-0.4)}>
+          <Icon name="minus" size={18} />
+        </button>
+        <button className="round-btn" type="button" aria-label="Zoom in" onClick={() => zoomBy(0.4)}>
+          <Icon name="plus" size={18} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Reader() {
   const { materialId } = useParams();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const adminMode = searchParams.get("admin") === "1";
 
   const [file, setFile] = useState(null);
@@ -62,7 +294,8 @@ function Reader() {
   const [fileExt, setFileExt] = useState("");
   const [fileUrl, setFileUrl] = useState("");
   const [text, setText] = useState("");
-  const [zoomed, setZoomed] = useState(false);
+  const [fullscreen, setFullscreen] = useState(isPhoneScreen());
+  const [phoneScreen, setPhoneScreen] = useState(isPhoneScreen());
 
   const material = getMaterial(materialId);
   const course = material ? getCourse(material.course_id) : null;
@@ -106,8 +339,16 @@ function Reader() {
   }, [materialId]);
 
   useEffect(() => {
-    if (boxRef.current) setWidth(boxRef.current.clientWidth);
-  }, [file]);
+    function measure() {
+      const phone = isPhoneScreen();
+      setPhoneScreen(phone);
+      if (phone) setFullscreen(true);
+      if (boxRef.current) setWidth(Math.max(240, boxRef.current.clientWidth));
+    }
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [file, fullscreen]);
 
   // Make a link for images, and read the text of .txt files
   useEffect(() => {
@@ -119,6 +360,14 @@ function Reader() {
     }
     return () => URL.revokeObjectURL(url);
   }, [file, fileExt]);
+
+  useEffect(() => {
+    function onKey(event) {
+      if (event.key === "Escape" && fullscreen && !phoneScreen) setFullscreen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fullscreen, phoneScreen]);
 
   async function toggleSaved() {
     if (saved) {
@@ -145,73 +394,104 @@ function Reader() {
     link.remove();
   }
 
+  function closeFullscreen() {
+    if (phoneScreen) navigate(-1);
+    else setFullscreen(false);
+  }
+
   const isPdf = !fileExt || fileExt === "pdf";
   const isImage = imageExtensions.includes(fileExt);
   const isOffice = officeExtensions.includes(fileExt);
+  const canZoom = file && (isPdf || isImage);
+  // Draw the PDF a bit larger in fullscreen so pinch-zoom stays sharp
+  const pageWidth = fullscreen ? Math.min(Math.round(width * 2), 1400) : width;
+
+  const readerBody = (
+    <>
+      {error && <p className="muted">{error}</p>}
+      {!error && !file && <p className="muted">Loading...</p>}
+      {file && isPdf && (
+        <Document file={file} onLoadSuccess={(pdf) => setPages(pdf.numPages)}
+          onLoadError={() => setError("This PDF could not be opened.")} loading="Loading...">
+          {adminMode && pages > 0 ? (
+            // Admin preview: show every page so the whole PDF can be scrolled through
+            Array.from({ length: pages }, (item, index) => (
+              <Page key={index} pageNumber={index + 1} width={pageWidth} renderTextLayer={false} renderAnnotationLayer={false} />
+            ))
+          ) : (
+            <Page pageNumber={page} width={pageWidth} renderTextLayer={false} renderAnnotationLayer={false} />
+          )}
+        </Document>
+      )}
+      {file && isImage && (
+        <img className="reader-img" src={fileUrl} alt={title} />
+      )}
+      {file && fileExt === "txt" && <pre className="reader-text">{text}</pre>}
+      {file && isOffice && (
+        <div className="doc-card">
+          <span className="doc-badge">{fileExt.toUpperCase()}</span>
+          <div className="fn">{title}</div>
+          <div className="fm">{fileExt.toUpperCase()} file{file.size ? " · " + formatSize(file.size) : ""}</div>
+          <p className="muted small">This file opens in its own app, like PowerPoint, Word or WPS. Download it to view it.</p>
+          <button className="primary" onClick={downloadFile}>
+            <Icon name="download" size={16} /> Download file
+          </button>
+        </div>
+      )}
+    </>
+  );
 
   return (
-    <div className="page">
-      <TopBar back crumb={course ? course.code : ""} showUpload={false} />
+    <div className={"page" + (fullscreen ? " reader-page-full" : "")}>
+      {!fullscreen && <TopBar back crumb={course ? course.code : ""} showUpload={false} />}
 
-      <div className="stack">
-        <div className="reader-head">
-          <div>
-            <div className="fn">{title}</div>
-            {material && <div className="fm">{fileExt ? fileExt.toUpperCase() : fileTypeName(material)} · {formatSize(material.file_size)}</div>}
-          </div>
-          {!adminMode && file && (
-            <button className="pill-btn" onClick={toggleSaved}>
-              <Icon name={saved ? "trash" : "download"} size={16} />
-              {saved ? "Remove from phone" : "Save offline"}
-            </button>
-          )}
-        </div>
-
-        <div className="reader" ref={boxRef}>
-          {error && <p className="muted">{error}</p>}
-          {!error && !file && <p className="muted">Loading...</p>}
-          {file && isPdf && (
-            <Document file={file} onLoadSuccess={(pdf) => setPages(pdf.numPages)}
-              onLoadError={() => setError("This PDF could not be opened.")} loading="Loading...">
-              {adminMode && pages > 0 ? (
-                // Admin preview: show every page so the whole PDF can be scrolled through
-                Array.from({ length: pages }, (item, index) => (
-                  <Page key={index} pageNumber={index + 1} width={width} renderTextLayer={false} renderAnnotationLayer={false} />
-                ))
-              ) : (
-                <Page pageNumber={page} width={width} renderTextLayer={false} renderAnnotationLayer={false} />
-              )}
-            </Document>
-          )}
-          {file && isImage && (
-            <img
-              className={"reader-img" + (zoomed ? " zoomed" : "")}
-              src={fileUrl}
-              alt={title}
-              onClick={() => setZoomed(!zoomed)}
-            />
-          )}
-          {file && fileExt === "txt" && <pre className="reader-text">{text}</pre>}
-          {file && isOffice && (
-            <div className="doc-card">
-              <span className="doc-badge">{fileExt.toUpperCase()}</span>
+      <div className={fullscreen ? "reader-full" : "stack"}>
+        {!fullscreen && (
+          <div className="reader-head">
+            <div>
               <div className="fn">{title}</div>
-              <div className="fm">{fileExt.toUpperCase()} file{file.size ? " · " + formatSize(file.size) : ""}</div>
-              <p className="muted small">This file opens in its own app, like PowerPoint, Word or WPS. Download it to view it.</p>
-              <button className="primary" onClick={downloadFile}>
-                <Icon name="download" size={16} /> Download file
-              </button>
+              {material && <div className="fm">{fileExt ? fileExt.toUpperCase() : fileTypeName(material)} · {formatSize(material.file_size)}</div>}
             </div>
-          )}
+            <div className="reader-head-actions">
+              {file && (
+                <button className="pill-btn" onClick={() => setFullscreen(true)}>
+                  <Icon name="expand" size={16} /> Fullscreen
+                </button>
+              )}
+              {!adminMode && file && (
+                <button className="pill-btn" onClick={toggleSaved}>
+                  <Icon name={saved ? "trash" : "download"} size={16} />
+                  {saved ? "Remove from phone" : "Save offline"}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {fullscreen && (
+          <div className="reader-full-bar">
+            <button className="icon-btn" onClick={closeFullscreen} aria-label="Close fullscreen">
+              <Icon name="close" />
+            </button>
+            <div className="reader-full-title">
+              <div className="fn small">{title}</div>
+              {pages > 0 && !adminMode && <div className="fm">Page {page} of {pages}</div>}
+            </div>
+            {!adminMode && file && (
+              <button className="icon-btn" onClick={toggleSaved} aria-label={saved ? "Remove from phone" : "Save offline"}>
+                <Icon name={saved ? "trash" : "download"} />
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className={"reader" + (fullscreen ? " reader-full-body" : "")} ref={boxRef}>
+          {canZoom ? <ZoomPane resetKey={page + "-" + materialId + "-" + fullscreen}>{readerBody}</ZoomPane> : readerBody}
         </div>
 
         {file && (isImage || fileExt === "txt") && (
           <div className="pager">
-            {isImage ? (
-              <button className="chip" onClick={() => setZoomed(!zoomed)}>{zoomed ? "Zoom out" : "Zoom in"}</button>
-            ) : (
-              <span></span>
-            )}
+            <span></span>
             <button className="chip" onClick={downloadFile}>
               <Icon name="download" size={16} /> Download file
             </button>
