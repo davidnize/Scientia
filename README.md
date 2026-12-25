@@ -4,5 +4,5 @@ Scientia is a study materials app that helps university students access and shar
 
 ## Download
 
-- **Website:** [Open Scientia on Render](https://scientia-app.onrender.com)
-- **Android APK:** [Download latest Scientia.apk](https://github.com/davidnize/Scientia/releases/latest/download/Scientia.apk)
+- **Website:** [Scientia](https://scientia-app.onrender.com)
+- **Android APK:** [Scientia.apk](https://github.com/davidnize/Scientia/releases/latest/download/Scientia.apk)
