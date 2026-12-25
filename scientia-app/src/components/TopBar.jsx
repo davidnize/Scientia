@@ -148,7 +148,12 @@ function TopBar({ back, crumb, showUpload = true, right }) {
           onMouseDown={startHold} onMouseUp={stopHold} onMouseLeave={stopHold}
           onTouchStart={startHold} onTouchEnd={stopHold}
           onContextMenu={(event) => event.preventDefault()}>
-          <span className="mark"><Icon name="book" size={18} /></span>
+          <span className="mark">
+            <svg viewBox="0 0 100 100" width="28" height="28" aria-hidden="true">
+              <path d="M47.5 27 C40 20.5 29 17.5 15 19 C11.8 19.3 9.5 21.8 9.5 25 L9.5 68 C9.5 71.5 12.2 74 15.6 73.6 C28 72.2 39.5 75.5 47.5 83 Z" />
+              <path d="M52.5 27 C60 20.5 71 17.5 85 19 C88.2 19.3 90.5 21.8 90.5 25 L90.5 68 C90.5 71.5 87.8 74 84.4 73.6 C72 72.2 60.5 75.5 52.5 83 Z" />
+            </svg>
+          </span>
           <b>Scientia</b>
         </Link>
       )}
