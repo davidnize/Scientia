@@ -228,6 +228,16 @@ h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02
 .reader-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .reader { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; min-height: 300px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
 .reader canvas { display: block; max-width: 100%; height: auto !important; }
+.pdf-page-slot { width: 100%; }
+/* Keep the PDF card on screen so zoom buttons stay visible while pages scroll inside it */
+.page.reader-page:not(.reader-page-full) {
+  height: 100vh; display: flex; flex-direction: column; padding-bottom: 16px;
+}
+.page.reader-page:not(.reader-page-full) .stack { flex: 1; min-height: 0; }
+.page.reader-page:not(.reader-page-full) .reader {
+  flex: 1; min-height: 0; justify-content: flex-start; align-items: stretch;
+}
+.page.reader-page:not(.reader-page-full) .reader .zoom-pane { flex: 1; min-height: 0; height: auto; }
 .pager { display: flex; justify-content: space-between; align-items: center; }
 
 .tabs { display: flex; border-bottom: 1px solid var(--border); }

@@ -278,6 +278,55 @@ function ZoomPane({ children, resetKey }) {
   );
 }
 
+// Draws a PDF page when it is near the screen, so long files stay smooth to scroll
+function PdfPageSlot({ pageNumber, width }) {
+  const slotRef = useRef(null);
+  const [showPage, setShowPage] = useState(pageNumber <= 2);
+
+  useEffect(() => {
+    if (showPage) return;
+    const slot = slotRef.current;
+    if (!slot) return;
+
+    // Watch the reader pane when it is the part that scrolls, otherwise watch the window
+    let scrollRoot = slot.parentElement;
+    while (scrollRoot) {
+      const overflowY = window.getComputedStyle(scrollRoot).overflowY;
+      if (overflowY === "auto" || overflowY === "scroll") break;
+      scrollRoot = scrollRoot.parentElement;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0] && entries[0].isIntersecting) {
+        setShowPage(true);
+        observer.disconnect();
+      }
+    }, { root: scrollRoot, rootMargin: "900px 0px" });
+
+    observer.observe(slot);
+    return () => observer.disconnect();
+  }, [showPage]);
+
+  return (
+    <div
+      className="pdf-page-slot"
+      ref={slotRef}
+      style={showPage ? undefined : { minHeight: Math.round(width * 1.35) }}
+    >
+      {showPage && (
+        <Page pageNumber={pageNumber} width={width} renderTextLayer={false} renderAnnotationLayer={false} />
+      )}
+    </div>
+  );
+}
+
+function PdfPages({ pages, width }) {
+  if (pages <= 0) return null;
+  return Array.from({ length: pages }, (item, index) => (
+    <PdfPageSlot key={index} pageNumber={index + 1} width={width} />
+  ));
+}
+
 function Reader() {
   const { materialId } = useParams();
   const [searchParams] = useSearchParams();
@@ -287,7 +336,6 @@ function Reader() {
   const [file, setFile] = useState(null);
   const [error, setError] = useState("");
   const [pages, setPages] = useState(0);
-  const [page, setPage] = useState(1);
   const [saved, setSaved] = useState(isSaved(materialId));
   const [width, setWidth] = useState(360);
   const boxRef = useRef(null);
@@ -413,14 +461,8 @@ function Reader() {
       {file && isPdf && (
         <Document file={file} onLoadSuccess={(pdf) => setPages(pdf.numPages)}
           onLoadError={() => setError("This PDF could not be opened.")} loading="Loading...">
-          {adminMode && pages > 0 ? (
-            // Admin preview: show every page so the whole PDF can be scrolled through
-            Array.from({ length: pages }, (item, index) => (
-              <Page key={index} pageNumber={index + 1} width={pageWidth} renderTextLayer={false} renderAnnotationLayer={false} />
-            ))
-          ) : (
-            <Page pageNumber={page} width={pageWidth} renderTextLayer={false} renderAnnotationLayer={false} />
-          )}
+          {/* Show every page so the whole PDF can be scrolled through */}
+          <PdfPages pages={pages > 0 ? pages : 1} width={pageWidth} />
         </Document>
       )}
       {file && isImage && (
@@ -442,7 +484,7 @@ function Reader() {
   );
 
   return (
-    <div className={"page" + (fullscreen ? " reader-page-full" : "")}>
+    <div className={"page reader-page" + (fullscreen ? " reader-page-full" : "")}>
       {!fullscreen && <TopBar back crumb={course ? course.code : ""} showUpload={false} />}
 
       <div className={fullscreen ? "reader-full" : "stack"}>
@@ -475,7 +517,6 @@ function Reader() {
             </button>
             <div className="reader-full-title">
               <div className="fn small">{title}</div>
-              {pages > 0 && !adminMode && <div className="fm">Page {page} of {pages}</div>}
             </div>
             {!adminMode && file && (
               <button className="icon-btn" onClick={toggleSaved} aria-label={saved ? "Remove from phone" : "Save offline"}>
@@ -486,7 +527,7 @@ function Reader() {
         )}
 
         <div className={"reader" + (fullscreen ? " reader-full-body" : "")} ref={boxRef}>
-          {canZoom ? <ZoomPane resetKey={page + "-" + materialId + "-" + fullscreen}>{readerBody}</ZoomPane> : readerBody}
+          {canZoom ? <ZoomPane resetKey={materialId + "-" + fullscreen}>{readerBody}</ZoomPane> : readerBody}
         </div>
 
         {file && (isImage || fileExt === "txt") && (
@@ -498,13 +539,6 @@ function Reader() {
           </div>
         )}
 
-        {pages > 0 && !adminMode && (
-          <div className="pager">
-            <button className="chip" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-            <span className="muted small">Page {page} of {pages}</span>
-            <button className="chip" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
-          </div>
-        )}
       </div>
     </div>
   );
