@@ -2,6 +2,4 @@
 
 Scientia is a study materials app that helps university students access and share academic resources from different universities. Students can browse materials by university, school, programme, year, and course. They can also download materials for offline access and upload resources for other students.
 
-## Download
-
 - **Website:** [Scientia](https://scientia-app.onrender.com)
