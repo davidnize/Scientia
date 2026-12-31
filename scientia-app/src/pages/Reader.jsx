@@ -629,6 +629,68 @@ function OfficePreview({ file, fileExt, width, onDownload }) {
     };
   }, [status, file, fileExt, width, sheetIndex]);
 
+  // Move the PowerPoint slides directly when the user scrolls or swipes
+  useEffect(() => {
+    if (fileExt !== "pptx" || status !== "ready" || !boxRef.current) return;
+    const pane = boxRef.current.parentElement;
+    if (!pane) return;
+
+    let lastX = 0;
+    let lastY = 0;
+    let direction = "";
+
+    function onWheel(event) {
+      // Keep the browser's own zoom gestures
+      if (event.ctrlKey || event.metaKey) return;
+      let amount = event.deltaY;
+      if (event.deltaMode === 1) amount = amount * 16;
+      if (event.deltaMode === 2) amount = amount * pane.clientHeight;
+      if (amount === 0) return;
+      if (event.cancelable) event.preventDefault();
+      pane.scrollTop = pane.scrollTop + amount;
+    }
+
+    function onTouchStart(event) {
+      if (event.touches.length !== 1) {
+        direction = "ignore";
+        return;
+      }
+      lastX = event.touches[0].clientX;
+      lastY = event.touches[0].clientY;
+      direction = "";
+    }
+
+    function onTouchMove(event) {
+      if (event.touches.length !== 1 || direction === "ignore" || direction === "horizontal") return;
+      const x = event.touches[0].clientX;
+      const y = event.touches[0].clientY;
+      const dx = x - lastX;
+      const dy = y - lastY;
+
+      if (!direction) {
+        if (Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+        direction = Math.abs(dy) >= Math.abs(dx) ? "vertical" : "horizontal";
+        if (direction === "horizontal") return;
+      }
+
+      if (event.cancelable) {
+        event.preventDefault();
+        pane.scrollTop = pane.scrollTop - dy;
+      }
+      lastX = x;
+      lastY = y;
+    }
+
+    pane.addEventListener("wheel", onWheel, { passive: false });
+    pane.addEventListener("touchstart", onTouchStart, { passive: true });
+    pane.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      pane.removeEventListener("wheel", onWheel);
+      pane.removeEventListener("touchstart", onTouchStart);
+      pane.removeEventListener("touchmove", onTouchMove);
+    };
+  }, [fileExt, status, file]);
+
   const isSlides = fileExt === "ppt" || fileExt === "odp";
   const sheet = sheets[sheetIndex];
 

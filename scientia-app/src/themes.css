@@ -413,6 +413,7 @@ h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02
 .office-preview .docx-wrapper { background: transparent; padding: 8px 0; }
 .office-preview .docx-wrapper > section.docx { max-width: none; flex-shrink: 0; box-shadow: 0 0 0 1px var(--border); margin-bottom: 12px; }
 .office-preview .pptx-preview-wrapper { height: auto !important; overflow: visible !important; background: transparent !important; }
+.office-preview:has(.pptx-preview-wrapper) { position: relative; overflow-y: scroll; touch-action: pan-y; }
 .office-slide {
   width: calc(100% - 24px); margin: 12px; padding: 16px; border-radius: 10px; text-align: left;
   background: #fff; color: #1b1b1b; box-shadow: 0 0 0 1px var(--border);
