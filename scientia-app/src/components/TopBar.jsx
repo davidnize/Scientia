@@ -129,7 +129,13 @@ function TopBar({ back, crumb, showUpload = true, right }) {
     }
   }
 
+  // Closing the list by moving the mouse away only hides it, so new papers stay unread
   function closeBell() {
+    setBellOpen(false);
+  }
+
+  // The new papers are marked as seen when the user closes the list with a click or opens one of them
+  function closeBellAndClear() {
     setBellOpen(false);
     if (!isAdminPage) clearNewMaterials();
   }
@@ -173,7 +179,7 @@ function TopBar({ back, crumb, showUpload = true, right }) {
         )}
         {!isAdminPage && (
           <div className="bell-wrap" onMouseEnter={() => setBellOpen(true)} onMouseLeave={closeBell}>
-            <button className="icon-btn bell" data-tip="Notifications" onClick={() => (bellOpen ? closeBell() : setBellOpen(true))} aria-label="New papers">
+            <button className="icon-btn bell" data-tip="Notifications" onClick={() => (bellOpen ? closeBellAndClear() : setBellOpen(true))} aria-label="New papers">
               <Icon name="bell" />
               {newMaterials.length > 0 && <span className="nbadge">{newMaterials.length}</span>}
             </button>
@@ -184,7 +190,7 @@ function TopBar({ back, crumb, showUpload = true, right }) {
                 {newMaterials.map((material) => {
                   const course = getCourse(material.course_id);
                   return (
-                    <Link key={material.id} to={"/course/" + material.course_id} className="pop-row" onClick={closeBell}>
+                    <Link key={material.id} to={"/course/" + material.course_id} className="pop-row" onClick={closeBellAndClear}>
                       <b>{course ? course.code : ""}</b> {material.title}
                     </Link>
                   );
