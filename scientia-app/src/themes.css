@@ -405,10 +405,13 @@ h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02
 }
 
 /* In-app preview for Word, PowerPoint, Excel and OpenDocument files */
-.office-preview { width: 100%; align-self: flex-start; display: flex; flex-direction: column; align-items: center; }
-.office-preview .office-drawn { width: 100%; overflow-x: auto; }
+.office-preview { width: 100%; height: 100%; min-height: 0; flex: 1; align-self: stretch; display: flex; flex-direction: column; align-items: center; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+.office-preview > * { flex-shrink: 0; }
+.office-scale { position: relative; flex: none; margin: 0 auto; }
+.office-scale > * { margin: 0 !important; }
+.office-preview .office-drawn { width: 100%; overflow: hidden; padding: 4px 0; }
 .office-preview .docx-wrapper { background: transparent; padding: 8px 0; }
-.office-preview .docx-wrapper > section.docx { max-width: 100%; box-shadow: 0 0 0 1px var(--border); margin-bottom: 12px; }
+.office-preview .docx-wrapper > section.docx { max-width: none; flex-shrink: 0; box-shadow: 0 0 0 1px var(--border); margin-bottom: 12px; }
 .office-preview .pptx-preview-wrapper { height: auto !important; overflow: visible !important; background: transparent !important; }
 .office-slide {
   width: calc(100% - 24px); margin: 12px; padding: 16px; border-radius: 10px; text-align: left;
@@ -418,7 +421,7 @@ h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02
 .office-slide p:first-of-type { font-weight: 700; font-size: 17px; }
 .office-sheets { width: 100%; align-self: flex-start; }
 .sheet-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; }
-.sheet-scroll { width: 100%; overflow-x: auto; }
-.sheet-table { border-collapse: collapse; margin: 0 12px 12px; font-size: 13px; color: var(--text); }
+.sheet-scroll { width: 100%; overflow: hidden; padding-bottom: 12px; }
+.sheet-table { border-collapse: collapse; width: max-content; font-size: 13px; color: var(--text); }
 .sheet-table td { border: 1px solid var(--border); padding: 4px 8px; white-space: pre-wrap; vertical-align: top; }
 .office-preview .pager { width: 100%; }
