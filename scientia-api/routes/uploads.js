@@ -44,24 +44,6 @@ const typeNames = {
   memo: "Memo",
 };
 
-const uploadHits = {};
-const UPLOAD_LIMIT = 10;
-const UPLOAD_WINDOW_MS = 15 * 60 * 1000;
-
-function limitUploads(req, res, next) {
-  const now = Date.now();
-  const ip = req.ip || "unknown";
-  const recent = (uploadHits[ip] || []).filter((time) => now - time < UPLOAD_WINDOW_MS);
-
-  if (recent.length >= UPLOAD_LIMIT) {
-    return res.status(429).json({ error: "Too many uploads. Please wait a while and try again." });
-  }
-
-  recent.push(now);
-  uploadHits[ip] = recent;
-  next();
-}
-
 function isRealPdf(filePath) {
   const fd = fs.openSync(filePath, "r");
   const buffer = Buffer.alloc(4);
@@ -96,7 +78,7 @@ function isRealFile(filePath, ext) {
   return false;
 }
 
-router.post("/", limitUploads, (req, res) => {
+router.post("/", (req, res) => {
   upload.single("file")(req, res, async (uploadError) => {
     if (uploadError) {
       if (uploadError.code === "LIMIT_FILE_SIZE") {
