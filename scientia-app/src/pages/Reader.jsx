@@ -481,9 +481,48 @@ async function readOpenDocumentSlides(file) {
   return result;
 }
 
+// Keeps the document at its real size and scales the whole thing down to fit the reader
+function fitOfficeContent(container, content) {
+  if (!container || !content || container.clientWidth === 0) return;
+
+  let holder = content.parentElement;
+  if (holder === container) {
+    holder = document.createElement("div");
+    holder.className = "office-scale";
+    container.insertBefore(holder, content);
+    holder.appendChild(content);
+  }
+
+  // Measure without the previous scale
+  content.style.transform = "none";
+  if (content.classList.contains("docx-wrapper")) {
+    let pageWidth = 0;
+    for (const page of content.querySelectorAll("section.docx")) {
+      if (page.parentElement === content) {
+        pageWidth = Math.max(pageWidth, page.offsetWidth);
+      }
+    }
+    if (pageWidth > 0) content.style.width = pageWidth + "px";
+  }
+
+  const naturalWidth = content.offsetWidth;
+  const naturalHeight = Math.max(content.offsetHeight, content.scrollHeight);
+  if (!naturalWidth || !naturalHeight) return;
+
+  // A little space on each side keeps the page border inside the reader
+  const available = Math.max(1, container.clientWidth - 4);
+  let scale = Math.min(1, available / naturalWidth);
+
+  content.style.transformOrigin = "top left";
+  content.style.transform = "scale(" + scale + ")";
+  holder.style.width = naturalWidth * scale + "px";
+  holder.style.height = naturalHeight * scale + "px";
+}
+
 // Shows Word, PowerPoint, Excel and OpenDocument files inside the reader
 function OfficePreview({ file, fileExt, width, onDownload }) {
   const boxRef = useRef(null);
+  const sheetBoxRef = useRef(null);
   const [status, setStatus] = useState("loading");
   const [slides, setSlides] = useState([]);
   const [sheets, setSheets] = useState([]);
@@ -507,7 +546,7 @@ function OfficePreview({ file, fileExt, width, onDownload }) {
         } else if (fileExt === "pptx") {
           const { init } = await import("pptx-preview");
           if (cancelled || !boxRef.current) return;
-          const slideWidth = Math.max(260, Math.min(width || 360, 960));
+          const slideWidth = 960;
           const previewer = init(boxRef.current, {
             width: slideWidth,
             height: Math.round(slideWidth * 0.5625),
@@ -550,7 +589,45 @@ function OfficePreview({ file, fileExt, width, onDownload }) {
     return () => {
       cancelled = true;
     };
-  }, [file, fileExt, width]);
+  }, [file, fileExt]);
+
+  // Resize the preview without loading the document again
+  useEffect(() => {
+    if (status !== "ready") return;
+
+    function fit() {
+      const box = boxRef.current;
+      if (box && (fileExt === "docx" || fileExt === "pptx")) {
+        const content = box.querySelector(fileExt === "docx" ? ".docx-wrapper" : ".pptx-preview-wrapper");
+        fitOfficeContent(box, content);
+      }
+      const sheetBox = sheetBoxRef.current;
+      if (sheetBox) {
+        fitOfficeContent(sheetBox, sheetBox.querySelector(".sheet-table"));
+      }
+    }
+
+    fit();
+
+    // Images and fonts can change the document size after it first appears
+    const observer = new ResizeObserver(fit);
+    const box = boxRef.current;
+    if (box && !box.hidden) {
+      observer.observe(box);
+      const content = box.querySelector(fileExt === "docx" ? ".docx-wrapper" : ".pptx-preview-wrapper");
+      if (content) observer.observe(content);
+    }
+    if (sheetBoxRef.current) {
+      observer.observe(sheetBoxRef.current);
+      const table = sheetBoxRef.current.querySelector(".sheet-table");
+      if (table) observer.observe(table);
+    }
+    window.addEventListener("resize", fit);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [status, file, fileExt, width, sheetIndex]);
 
   const isSlides = fileExt === "ppt" || fileExt === "odp";
   const sheet = sheets[sheetIndex];
@@ -594,16 +671,18 @@ function OfficePreview({ file, fileExt, width, onDownload }) {
             </div>
           )}
           {sheet && (
-            <div className="sheet-scroll">
-              <table className="sheet-table">
-                <tbody>
-                  {sheet.rows.map((row, rowIndex) => (
-                    <tr key={rowIndex}>
-                      {row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="sheet-scroll" ref={sheetBoxRef}>
+              <div className="office-scale">
+                <table className="sheet-table">
+                  <tbody>
+                    {sheet.rows.map((row, rowIndex) => (
+                      <tr key={rowIndex}>
+                        {row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>
