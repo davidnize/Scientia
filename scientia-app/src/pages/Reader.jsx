@@ -327,6 +327,300 @@ function PdfPages({ pages, width }) {
   ));
 }
 
+function readUInt16(bytes, offset) {
+  return bytes[offset] | (bytes[offset + 1] << 8);
+}
+
+function readUInt32(bytes, offset) {
+  return (bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24)) >>> 0;
+}
+
+function decodeUtf16(bytes, start, end) {
+  let text = "";
+  for (let i = start; i + 1 < end; i += 2) {
+    text += String.fromCharCode(bytes[i] | (bytes[i + 1] << 8));
+  }
+  return text;
+}
+
+function decodeLatin1(bytes, start, end) {
+  let text = "";
+  for (let i = start; i < end; i++) {
+    text += String.fromCharCode(bytes[i]);
+  }
+  return text;
+}
+
+// Old .doc files keep their text in pieces, listed in the table stream
+async function readDocText(file) {
+  const CFB = await import("cfb");
+  const cfb = CFB.read(new Uint8Array(await file.arrayBuffer()), { type: "array" });
+  const wordEntry = CFB.find(cfb, "WordDocument");
+  if (!wordEntry) throw new Error("No WordDocument stream");
+  const wd = new Uint8Array(wordEntry.content);
+  const flags = readUInt16(wd, 0x0a);
+  const tableEntry = CFB.find(cfb, (flags & 0x0200) ? "1Table" : "0Table");
+  if (!tableEntry) throw new Error("No table stream");
+  const table = new Uint8Array(tableEntry.content);
+  const fcClx = readUInt32(wd, 0x01a2);
+  const end = fcClx + readUInt32(wd, 0x01a6);
+
+  let pieces = "";
+  let pos = fcClx;
+  while (pos < end) {
+    const clxt = table[pos];
+    if (clxt === 1) {
+      pos += 3 + readUInt16(table, pos + 1);
+      continue;
+    }
+    if (clxt !== 2) break;
+    const lcb = readUInt32(table, pos + 1);
+    const pcdStart = pos + 5;
+    const count = (lcb - 4) / 12;
+    for (let i = 0; i < count; i++) {
+      const cpStart = readUInt32(table, pcdStart + i * 4);
+      const cpEnd = readUInt32(table, pcdStart + (i + 1) * 4);
+      const fc = readUInt32(table, pcdStart + (count + 1) * 4 + i * 8 + 2);
+      const compressed = (fc & 0x40000000) !== 0;
+      const offset = compressed ? (fc & 0x3fffffff) / 2 : (fc & 0x3fffffff);
+      const chars = cpEnd - cpStart;
+      if (compressed) pieces += decodeLatin1(wd, offset, offset + chars);
+      else pieces += decodeUtf16(wd, offset, offset + chars * 2);
+    }
+    break;
+  }
+
+  // Turn Word's special characters into normal line breaks and drop hidden field codes
+  let out = "";
+  let inFieldCode = false;
+  for (const ch of pieces) {
+    if (ch === "\u0013") { inFieldCode = true; continue; }
+    if (ch === "\u0014") { inFieldCode = false; continue; }
+    if (ch === "\u0015") { inFieldCode = false; continue; }
+    if (inFieldCode) continue;
+    if (ch === "\r" || ch === "\u000b" || ch === "\u000c") out += "\n";
+    else if (ch === "\u0007") out += "\t";
+    else if (ch >= " " || ch === "\t") out += ch;
+  }
+  return out.trim();
+}
+
+// Old .ppt files store slide text in text records inside the PowerPoint Document stream
+async function readPptSlides(file) {
+  const CFB = await import("cfb");
+  const cfb = CFB.read(new Uint8Array(await file.arrayBuffer()), { type: "array" });
+  const entry = CFB.find(cfb, "PowerPoint Document");
+  if (!entry) throw new Error("No PowerPoint Document stream");
+  const data = new Uint8Array(entry.content);
+  const slides = [];
+  let current = null;
+
+  function addText(text) {
+    if (!current) {
+      current = [];
+      slides.push(current);
+    }
+    current.push(text);
+  }
+
+  function walk(start, end) {
+    let pos = start;
+    while (pos + 8 <= end) {
+      const ver = readUInt16(data, pos) & 0xf;
+      const type = readUInt16(data, pos + 2);
+      const len = readUInt32(data, pos + 4);
+      const body = pos + 8;
+      if (body + len > end) break;
+      if (type === 1006) {
+        current = [];
+        slides.push(current);
+      }
+      if (type === 4000) addText(decodeUtf16(data, body, body + len));
+      if (type === 4008) addText(decodeLatin1(data, body, body + len));
+      if (ver === 0xf) walk(body, body + len);
+      pos = body + len;
+    }
+  }
+  walk(0, data.length);
+
+  const result = [];
+  for (const slide of slides) {
+    const lines = [];
+    for (const part of slide) {
+      for (const line of part.split(/[\r\u000b]/)) {
+        if (line.trim() !== "" && line.trim() !== "*") lines.push(line.trim());
+      }
+    }
+    // Skip the slide master's placeholder text
+    // Skip the master slide's placeholder lines like "Second level"
+    const placeholderLines = ["Second level", "Third level", "Fourth level", "Fifth level"];
+    const realLines = lines.filter((line) => !line.startsWith("Click to edit Master") && !placeholderLines.includes(line));
+    if (realLines.length > 0) result.push(realLines);
+  }
+  return result;
+}
+
+// OpenDocument files (odt, odp) are zip files with the text inside content.xml
+async function readOpenDocumentSlides(file) {
+  const JSZip = (await import("jszip")).default;
+  const zip = await JSZip.loadAsync(file);
+  const xml = await zip.file("content.xml").async("string");
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  const pages = Array.from(doc.getElementsByTagName("draw:page"));
+  const groups = pages.length > 0 ? pages : [doc.documentElement];
+  const result = [];
+  for (const group of groups) {
+    const lines = [];
+    const paragraphs = Array.from(group.getElementsByTagName("*")).filter((node) => node.tagName === "text:p" || node.tagName === "text:h");
+    for (const paragraph of paragraphs) {
+      const line = (paragraph.textContent || "").trim();
+      if (line !== "") lines.push(line);
+    }
+    if (lines.length > 0) result.push(lines);
+  }
+  return result;
+}
+
+// Shows Word, PowerPoint, Excel and OpenDocument files inside the reader
+function OfficePreview({ file, fileExt, width, onDownload }) {
+  const boxRef = useRef(null);
+  const [status, setStatus] = useState("loading");
+  const [slides, setSlides] = useState([]);
+  const [sheets, setSheets] = useState([]);
+  const [sheetIndex, setSheetIndex] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStatus("loading");
+    setSlides([]);
+    setSheets([]);
+    setSheetIndex(0);
+
+    async function showOfficeFile() {
+      const box = boxRef.current;
+      if (box) box.innerHTML = "";
+      try {
+        if (fileExt === "docx") {
+          const { renderAsync } = await import("docx-preview");
+          if (cancelled || !boxRef.current) return;
+          await renderAsync(file, boxRef.current, null, { inWrapper: true, ignoreLastRenderedPageBreak: false });
+        } else if (fileExt === "pptx") {
+          const { init } = await import("pptx-preview");
+          if (cancelled || !boxRef.current) return;
+          const slideWidth = Math.max(260, Math.min(width || 360, 960));
+          const previewer = init(boxRef.current, {
+            width: slideWidth,
+            height: Math.round(slideWidth * 0.5625),
+            mode: "list",
+          });
+          await previewer.preview(await file.arrayBuffer());
+        } else if (fileExt === "xlsx" || fileExt === "xls" || fileExt === "ods") {
+          const XLSX = await import("xlsx");
+          const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+          const loaded = workbook.SheetNames.map((name) => ({
+            name: name,
+            rows: XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: false, defval: "" }),
+          }));
+          if (cancelled) return;
+          setSheets(loaded);
+        } else if (fileExt === "doc") {
+          const text = await readDocText(file);
+          if (cancelled) return;
+          if (!text) throw new Error("No text");
+          setSlides([text.split("\n")]);
+        } else if (fileExt === "ppt") {
+          const loaded = await readPptSlides(file);
+          if (cancelled) return;
+          if (loaded.length === 0) throw new Error("No text");
+          setSlides(loaded);
+        } else {
+          const loaded = await readOpenDocumentSlides(file);
+          if (cancelled) return;
+          if (loaded.length === 0) throw new Error("No text");
+          setSlides(loaded);
+        }
+        if (!cancelled) setStatus("ready");
+      } catch (previewError) {
+        console.log("Could not preview this Office file", previewError);
+        if (!cancelled) setStatus("failed");
+      }
+    }
+
+    showOfficeFile();
+    return () => {
+      cancelled = true;
+    };
+  }, [file, fileExt, width]);
+
+  const isSlides = fileExt === "ppt" || fileExt === "odp";
+  const sheet = sheets[sheetIndex];
+
+  return (
+    <div className="office-preview">
+      {status === "loading" && <p className="muted">Loading...</p>}
+
+      {status === "failed" && (
+        <div className="doc-card">
+          <span className="doc-badge">{fileExt.toUpperCase()}</span>
+          <p className="muted small">This file could not be shown here. Download it to view it.</p>
+          <button className="primary" onClick={onDownload}>
+            <Icon name="download" size={16} /> Download file
+          </button>
+        </div>
+      )}
+
+      <div className="office-drawn" ref={boxRef} hidden={status !== "ready" || (fileExt !== "docx" && fileExt !== "pptx")}></div>
+
+      {status === "ready" && slides.length > 0 && !isSlides && (
+        <pre className="reader-text">{slides[0].join("\n")}</pre>
+      )}
+
+      {status === "ready" && slides.length > 0 && isSlides && slides.map((lines, index) => (
+        <div className="office-slide" key={index}>
+          <div className="fm">Slide {index + 1}</div>
+          {lines.map((line, lineIndex) => <p key={lineIndex}>{line}</p>)}
+        </div>
+      ))}
+
+      {status === "ready" && sheets.length > 0 && (
+        <div className="office-sheets">
+          {sheets.length > 1 && (
+            <div className="sheet-tabs">
+              {sheets.map((item, index) => (
+                <button key={item.name} className={"chip" + (index === sheetIndex ? " active" : "")} onClick={() => setSheetIndex(index)}>
+                  {item.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {sheet && (
+            <div className="sheet-scroll">
+              <table className="sheet-table">
+                <tbody>
+                  {sheet.rows.map((row, rowIndex) => (
+                    <tr key={rowIndex}>
+                      {row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {status === "ready" && (
+        <div className="pager">
+          <span></span>
+          <button className="chip" onClick={onDownload}>
+            <Icon name="download" size={16} /> Download file
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Reader() {
   const { materialId } = useParams();
   const [searchParams] = useSearchParams();
@@ -470,6 +764,10 @@ function Reader() {
       )}
       {file && fileExt === "txt" && <pre className="reader-text">{text}</pre>}
       {file && isOffice && (
+        <OfficePreview file={file} fileExt={fileExt} width={width} onDownload={downloadFile} />
+      )}
+      {/* Old download-only card for Office files, replaced by the in-app Office preview
+      {file && isOffice && (
         <div className="doc-card">
           <span className="doc-badge">{fileExt.toUpperCase()}</span>
           <div className="fn">{title}</div>
@@ -480,6 +778,7 @@ function Reader() {
           </button>
         </div>
       )}
+      */}
     </>
   );
 

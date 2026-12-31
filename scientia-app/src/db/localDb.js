@@ -34,6 +34,9 @@ export async function openLocalDb() {
     if (!catalog.schools) {
       catalog.schools = [];
     }
+    if (!catalog.newMaterialIds) {
+      catalog.newMaterialIds = [];
+    }
   } catch (error) {
     console.log("Could not open the local catalog", error);
   }
