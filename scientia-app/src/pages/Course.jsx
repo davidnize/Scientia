@@ -20,6 +20,7 @@ function Course() {
   const { courseId } = useParams();
   const [type, setType] = useState("all");
   const [year, setYear] = useState("all");
+  const [sort, setSort] = useState("newest");
   const [syncTick, setSyncTick] = useState(0);
   const [saveProgress, setSaveProgress] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
@@ -56,6 +57,26 @@ function Course() {
   let shown = allMaterials;
   if (year !== "all") shown = shown.filter((material) => material.exam_year === Number(year));
   if (type !== "all") shown = shown.filter((material) => material.type === type);
+
+  shown = [...shown].sort((a, b) => {
+    if (sort === "oldest") {
+      if (!a.exam_year && !b.exam_year) return 0;
+      if (!a.exam_year) return 1;
+      if (!b.exam_year) return -1;
+      return Number(a.exam_year) - Number(b.exam_year);
+    }
+    if (sort === "recent") {
+      if (a.created_at && b.created_at) {
+        const difference = new Date(b.created_at) - new Date(a.created_at);
+        if (difference !== 0) return difference;
+      }
+      // The database doesn't store creation dates for files; newer files have higher ids
+      return Number(b.id) - Number(a.id);
+    }
+    if (sort === "az") return (a.title || "").localeCompare(b.title || "");
+    if (sort === "za") return (b.title || "").localeCompare(a.title || "");
+    return (b.exam_year || 0) - (a.exam_year || 0);
+  });
 
   // Papers of this course that are not saved offline yet (savedTick makes this re-check after saving)
   const unsaved = allMaterials.filter((material) => !isSaved(material.id));
@@ -113,7 +134,7 @@ function Course() {
           <div>
             <h1>{course.code}</h1>
             <div className="sub">
-              {allMaterials.length} files · Newest first
+              {allMaterials.length} files · {{ newest: "Newest first", oldest: "Oldest first", recent: "Recently added", az: "A–Z", za: "Z–A" }[sort]}
             </div>
             <div className="muted small">{course.name}</div>
           </div>
@@ -135,6 +156,13 @@ function Course() {
               {years.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
           )}
+          <select className="chip" aria-label="Sort files" value={sort} onChange={(event) => setSort(event.target.value)}>
+            <option value="newest">Newest year</option>
+            <option value="oldest">Oldest year</option>
+            <option value="recent">Recently added</option>
+            <option value="az">A–Z</option>
+            <option value="za">Z–A</option>
+          </select>
         </div>
 
         {allMaterials.length === 0 && (
