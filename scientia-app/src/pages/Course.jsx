@@ -11,9 +11,9 @@ const filters = [
   { id: "exam", name: "Exams" },
   { id: "test", name: "Tests" },
   { id: "quiz", name: "Quizzes" },
+  { id: "assignment", name: "Assignments" },
   { id: "tutorial", name: "Tutorials" },
   { id: "notes", name: "Notes" },
-  { id: "memo", name: "Memos" },
 ];
 
 function Course() {
@@ -56,18 +56,6 @@ function Course() {
   let shown = allMaterials;
   if (year !== "all") shown = shown.filter((material) => material.exam_year === Number(year));
   if (type !== "all") shown = shown.filter((material) => material.type === type);
-
-  function memoFor(exam) {
-    return shown.find((material) => material.type === "memo" && material.exam_year === exam.exam_year);
-  }
-  let mainList = shown;
-  if (type === "all") {
-    mainList = shown.filter((material) => {
-      if (material.type !== "memo") return true;
-      const hasExam = shown.some((item) => item.type === "exam" && item.exam_year === material.exam_year);
-      return !hasExam;
-    });
-  }
 
   // Papers of this course that are not saved offline yet (savedTick makes this re-check after saving)
   const unsaved = allMaterials.filter((material) => !isSaved(material.id));
@@ -153,26 +141,22 @@ function Course() {
           <div className="empty">
             <span className="empty-ic"><Icon name="file" size={26} /></span>
             <b>No papers yet</b>
-            <p className="muted small">Be the first to share a past paper, test or memo for {course.code}.</p>
+            <p className="muted small">Be the first to share a past paper, test or assignment for {course.code}.</p>
             <Link to={"/upload?course=" + course.id} className="primary small-btn">
               <Icon name="upload" size={16} /> Upload one
             </Link>
           </div>
         )}
 
-        {allMaterials.length > 0 && mainList.length === 0 && (
+        {allMaterials.length > 0 && shown.length === 0 && (
           <p className="muted">No files match this filter.</p>
         )}
 
-        {mainList.map((material) => {
-          const memo = type === "all" && material.type === "exam" ? memoFor(material) : null;
-          return (
-            <div key={material.id + "-" + savedTick}>
-              <FileRow material={material} />
-              {memo && <FileRow material={memo} nested />}
-            </div>
-          );
-        })}
+        {shown.map((material) => (
+          <div key={material.id + "-" + savedTick}>
+            <FileRow material={material} />
+          </div>
+        ))}
       </div>
 
       {/* Floating Save all button at the bottom-right corner */}

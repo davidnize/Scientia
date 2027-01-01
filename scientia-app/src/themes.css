@@ -182,12 +182,6 @@ h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02
   padding: 12px 16px; display: flex; align-items: center; gap: 14px; cursor: pointer;
 }
 .file.tall { cursor: default; }
-.file.memo { min-height: 76px; }
-.file-wrap.nested { margin: 10px 0 0 28px; position: relative; }
-.file-wrap.nested::before {
-  content: ""; position: absolute; left: -16px; top: -10px; width: 14px; height: 48px;
-  border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); border-bottom-left-radius: 8px;
-}
 .thumb {
   width: 46px; height: 60px; flex: none; border-radius: 4px; background: var(--paper);
   padding: 8px 7px; display: flex; flex-direction: column; gap: 5px;

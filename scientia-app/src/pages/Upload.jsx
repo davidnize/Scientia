@@ -283,9 +283,9 @@ function Upload() {
                   <option value="exam">Exam</option>
                   <option value="test">Test</option>
                   <option value="quiz">Quiz</option>
+                  <option value="assignment">Assignment</option>
                   <option value="tutorial">Tutorial</option>
                   <option value="notes">Notes</option>
-                  <option value="memo">Memo</option>
                 </select>
               </label>
             </div>

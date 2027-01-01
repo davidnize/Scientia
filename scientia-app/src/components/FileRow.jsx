@@ -200,16 +200,14 @@ export function formatSize(bytes) {
 
 const reasons = ["Wrong course", "Missing page", "Blurry scan"];
 
-function FileRow({ material, nested }) {
+function FileRow({ material }) {
   const navigate = useNavigate();
   const [saved, setSaved] = useState(isSaved(material.id));
   const [saving, setSaving] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [message, setMessage] = useState("");
 
-  const isMemo = material.type === "memo";
   let details = fileTypeName(material) + " · " + formatSize(material.file_size);
-  if (isMemo) details = "Worked solutions · " + formatSize(material.file_size);
   if (saved) details = details + " · Saved";
   else if (!navigator.onLine) details = details + " · Needs internet";
 
@@ -249,11 +247,11 @@ function FileRow({ material, nested }) {
   }
 
   return (
-    <div className={"file-wrap" + (nested ? " nested" : "")}>
-      <div className={"file" + (nested ? " memo" : "")} onClick={() => navigate("/read/" + material.id)}>
+    <div className="file-wrap">
+      <div className="file" onClick={() => navigate("/read/" + material.id)}>
         <FileThumb material={material} />
         <div className="ft">
-          <div className="fn">{isMemo ? "Memo · " + material.title : material.title}</div>
+          <div className="fn">{material.title}</div>
           <div className="fm">{details}</div>
         </div>
         <button className="round-btn" aria-label="Report a problem"
