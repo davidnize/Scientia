@@ -42,7 +42,7 @@ CREATE TABLE materials (
   course_id INTEGER NOT NULL REFERENCES courses(id),
   status TEXT NOT NULL DEFAULT 'pending',
   updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
-  CHECK (type IN ('exam', 'test', 'tutorial', 'notes', 'memo')),
+  CHECK (type IN ('exam', 'test', 'quiz', 'tutorial', 'notes', 'memo')),
   CHECK (status IN ('pending', 'approved', 'rejected'))
 );
 

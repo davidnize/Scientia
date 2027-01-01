@@ -10,6 +10,7 @@ const filters = [
   { id: "all", name: "All" },
   { id: "exam", name: "Exams" },
   { id: "test", name: "Tests" },
+  { id: "quiz", name: "Quizzes" },
   { id: "tutorial", name: "Tutorials" },
   { id: "notes", name: "Notes" },
   { id: "memo", name: "Memos" },

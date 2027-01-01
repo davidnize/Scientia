@@ -282,6 +282,7 @@ function Upload() {
                 <select value={type} onChange={(event) => setType(event.target.value)}>
                   <option value="exam">Exam</option>
                   <option value="test">Test</option>
+                  <option value="quiz">Quiz</option>
                   <option value="tutorial">Tutorial</option>
                   <option value="notes">Notes</option>
                   <option value="memo">Memo</option>

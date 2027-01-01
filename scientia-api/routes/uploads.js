@@ -39,6 +39,7 @@ const upload = multer({
 const typeNames = {
   exam: "Final Exam",
   test: "Test",
+  quiz: "Quiz",
   tutorial: "Tutorial Sheet",
   notes: "Notes",
   memo: "Memo",
@@ -125,7 +126,7 @@ router.post("/", (req, res) => {
 
     if (!Object.prototype.hasOwnProperty.call(typeNames, type)) {
       fs.unlinkSync(req.file.path);
-      return res.status(400).json({ error: "Type must be one of exam, test, tutorial, notes, memo" });
+      return res.status(400).json({ error: "Type must be one of exam, test, quiz, tutorial, notes, memo" });
     }
 
     if (exam_year && (!/^\d{4}$/.test(exam_year) || Number(exam_year) < 1990 || Number(exam_year) > 2100)) {
